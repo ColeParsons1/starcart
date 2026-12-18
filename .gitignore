@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.DS_Store
+._*
+# scratch charts (sky.html is the committed sample)
+out/
