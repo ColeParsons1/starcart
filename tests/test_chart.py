@@ -1,0 +1,101 @@
+import contextlib
+import io
+import os
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from datetime import datetime
+
+from starcart import chart, cli
+
+SVG_NS = "{http://www.w3.org/2000/svg}"
+CHARLOTTE = (35.2, -80.8)
+
+
+class TestChartSVG(unittest.TestCase):
+    def setUp(self):
+        self.utc = datetime(2026, 12, 19, 2, 0)  # 21:00 EST on Dec 18
+        self.svg, self.info = chart.render_chart_svg(
+            CHARLOTTE[0], CHARLOTTE[1], self.utc, size=800)
+
+    def test_svg_is_well_formed(self):
+        root = ET.fromstring(self.svg)
+        self.assertEqual(root.tag, SVG_NS + "svg")
+        self.assertEqual(root.get("width"), "800")
+
+    def test_counts_reported(self):
+        self.assertGreater(self.info["stars_drawn"], 60)
+        self.assertGreater(self.info["segments_drawn"], 30)
+        self.assertLess(self.info["sun_alt"], -18.0)
+        names = [p["name"] for p in self.info["planets"]]
+        self.assertIn("Saturn", names)
+        self.assertEqual(self.info["planets_drawn"], len(names))
+
+    def test_all_star_markers_inside_horizon(self):
+        root = ET.fromstring(self.svg)
+        cx = cy = 400.0
+        radius = 800 * 0.42
+        for c in root.iter(SVG_NS + "circle"):
+            title = c.find(SVG_NS + "title")
+            if title is None:
+                continue
+            d = ((float(c.get("cx")) - cx) ** 2
+                 + (float(c.get("cy")) - cy) ** 2) ** 0.5
+            self.assertLessEqual(d, radius + 1e-6, title.text)
+
+    def test_compass_labels_outside_horizon(self):
+        root = ET.fromstring(self.svg)
+        labels = {t.text: t for t in root.iter(SVG_NS + "text")}
+        for name in ("N", "E", "S", "W"):
+            self.assertIn(name, labels)
+        n, s = labels["N"], labels["S"]
+        self.assertLess(float(n.get("y")), 400 - 800 * 0.42)
+        self.assertGreater(float(s.get("y")), 400 + 800 * 0.42)
+        # East is drawn on the left when looking up.
+        self.assertLess(float(labels["E"].get("x")),
+                        float(labels["W"].get("x")))
+
+    def test_orion_is_up_in_the_east_on_a_december_evening(self):
+        root = ET.fromstring(self.svg)
+        titles = [t.text for t in root.iter(SVG_NS + "title")]
+        for star in ("Betelgeuse (mag 0.50)", "Rigel (mag 0.13)",
+                     "Polaris (mag 1.98)"):
+            self.assertIn(star, titles)
+        self.assertNotIn("Antares (mag 1.09)", titles)
+
+    def test_deterministic(self):
+        again, _ = chart.render_chart_svg(
+            CHARLOTTE[0], CHARLOTTE[1], self.utc, size=800)
+        self.assertEqual(self.svg, again)
+
+
+class TestCLI(unittest.TestCase):
+    def test_parse_when(self):
+        self.assertEqual(cli.parse_when("2026-12-18 21:00"),
+                         datetime(2026, 12, 18, 21, 0))
+        self.assertIsNone(cli.parse_when("next tuesday"))
+
+    def test_chart_command_writes_html_with_est_conversion(self):
+        out = os.path.join(tempfile.mkdtemp(), "sky.html")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cli.main(["chart", "--lat", "35.2", "--lon", "-80.8",
+                      "--when", "2026-12-18 21:00", "--out", out])
+        text = buf.getvalue()
+        self.assertIn("2026-12-19 02:00:00 UTC", text)
+        with open(out, encoding="utf-8") as fh:
+            html = fh.read()
+        self.assertTrue(html.startswith("<!DOCTYPE html>"))
+        self.assertIn("2026-12-19 02:00 UTC", html)
+        svg = html[html.index("<svg"):html.index("</svg>") + 6]
+        ET.fromstring(svg)
+
+    def test_bad_when_rejected(self):
+        with self.assertRaises(SystemExit):
+            with contextlib.redirect_stderr(io.StringIO()):
+                cli.main(["chart", "--lat", "0", "--lon", "0",
+                          "--when", "garbage", "--out", os.devnull])
+
+
+if __name__ == "__main__":
+    unittest.main()
