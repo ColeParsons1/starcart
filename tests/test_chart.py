@@ -204,6 +204,22 @@ class TestCLI(unittest.TestCase):
                 cli.main(["chart", "--lat", "0", "--lon", "0",
                           "--when", "garbage", "--out", os.devnull])
 
+    def test_where_command(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cli.main(["where", "sirius", "Moon", "Sun", "--lat", "35.2",
+                      "--lon", "-80.8", "--when", "2026-12-18 21:00"])
+        lines = buf.getvalue().splitlines()
+        self.assertIn("2026-12-19 02:00:00 UTC", lines[0])
+        self.assertTrue(lines[1].lstrip().startswith("Sirius"))
+        self.assertIn("mag -1.46", lines[1])
+        self.assertIn("km", lines[2])
+        self.assertIn("(below horizon)", lines[3])
+        with self.assertRaises(SystemExit) as ctx:
+            with contextlib.redirect_stdout(io.StringIO()):
+                cli.main(["where", "Vulcan", "--lat", "0", "--lon", "0"])
+        self.assertIn("unknown object", str(ctx.exception.code))
+
     def test_named_time_zone_follows_daylight_saving(self):
         winter = cli.local_to_utc(datetime(2026, 12, 18, 21, 0),
                                   tz_name="America/New_York")

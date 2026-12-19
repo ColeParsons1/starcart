@@ -10,6 +10,7 @@ except ImportError:  # pragma: no cover - Python < 3.9
     ZoneInfo = None
 
 from . import chart as chart_mod
+from . import coords, sky
 
 __all__ = ["main"]
 
@@ -64,23 +65,29 @@ def build_parser():
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    c = sub.add_parser("chart", help="render an all-sky chart for a time and place")
-    c.add_argument("--lat", type=float, required=True,
-                   help="observer latitude in degrees (north positive)")
-    c.add_argument("--lon", type=float, required=True,
-                   help="observer longitude in degrees (east positive)")
-    c.add_argument("--when", default=None,
-                   help="local date and time, e.g. \"2026-12-18 21:00\" "
-                        "(defaults to the current instant)")
-    c.add_argument("--tz", default=None, metavar="ZONE",
-                   help="IANA time zone for --when, e.g. America/New_York or "
-                        "Europe/London; applies daylight saving time for the "
-                        "date. Overrides --tz-hours.")
-    c.add_argument("--tz-hours", type=float, default=None,
-                   help="offset of --when from UTC in hours; the default of -5 "
-                        "is US Eastern standard time (e.g. Charlotte NC in "
-                        "December). Use 0 for UTC, -8 for US Pacific, +1 for "
-                        "Central Europe, etc.")
+    observer = argparse.ArgumentParser(add_help=False)
+    observer.add_argument("--lat", type=float, required=True,
+                          help="observer latitude in degrees (north positive)")
+    observer.add_argument("--lon", type=float, required=True,
+                          help="observer longitude in degrees (east positive)")
+    observer.add_argument("--when", default=None,
+                          help="local date and time, e.g. \"2026-12-18 21:00\" "
+                               "(defaults to the current instant)")
+    observer.add_argument("--tz", default=None, metavar="ZONE",
+                          help="IANA time zone for --when, e.g. America/New_York "
+                               "or Europe/London; applies daylight saving time "
+                               "for the date. Overrides --tz-hours.")
+    observer.add_argument("--tz-hours", type=float, default=None,
+                          help="offset of --when from UTC in hours; the default "
+                               "of -5 is US Eastern standard time (e.g. Charlotte "
+                               "NC in December). Use 0 for UTC, -8 for US "
+                               "Pacific, +1 for Central Europe, etc.")
+    observer.add_argument("--no-refraction", action="store_true",
+                          help="use geometric altitudes instead of the refracted "
+                               "positions seen through the atmosphere")
+
+    c = sub.add_parser("chart", parents=[observer],
+                       help="render an all-sky chart for a time and place")
     c.add_argument("--out", default="sky.html", help="output HTML file")
     c.add_argument("--size", type=int, default=820, help="chart size in pixels")
     c.add_argument("--label-mag", type=float, default=1.6,
@@ -90,16 +97,18 @@ def build_parser():
                    help="omit constellation stick figures")
     c.add_argument("--no-guides", action="store_true",
                    help="omit the ecliptic and celestial equator lines")
-    c.add_argument("--no-refraction", action="store_true",
-                   help="plot geometric altitudes instead of the refracted "
-                        "positions seen through the atmosphere")
+
+    w = sub.add_parser("where", parents=[observer],
+                       help="print where a star, planet, the Sun or the Moon is")
+    w.add_argument("objects", nargs="+", metavar="NAME",
+                   help="catalog star, planet, Sun or Moon (case-insensitive)")
     return parser
 
 
 def validate_chart_args(parser, args):
     """Reject observer and rendering options that would give a bogus chart."""
     for name in ("lat", "lon", "tz_hours", "label_mag"):
-        value = getattr(args, name)
+        value = getattr(args, name, None)
         if value is not None and not math.isfinite(value):
             parser.error("--%s must be a finite number" % name.replace("_", "-"))
     if not -90.0 <= args.lat <= 90.0:
@@ -108,11 +117,12 @@ def validate_chart_args(parser, args):
         parser.error("--lon must be between -180 and 360 degrees (got %g)" % args.lon)
     if args.tz_hours is not None and not -14.0 <= args.tz_hours <= 14.0:
         parser.error("--tz-hours must be between -14 and +14 (got %g)" % args.tz_hours)
-    if not 320 <= args.size <= 8000:
+    if hasattr(args, "size") and not 320 <= args.size <= 8000:
         parser.error("--size must be between 320 and 8000 pixels (got %d)" % args.size)
 
 
-def _cmd_chart(args):
+def observation_utc(args):
+    """The observing instant (naive UTC) from --when/--tz/--tz-hours."""
     if args.when is not None:
         local = parse_when(args.when)
         if local is None:
@@ -125,7 +135,44 @@ def _cmd_chart(args):
             raise SystemExit("--tz: %s" % exc)
     else:
         utc = datetime.utcnow().replace(microsecond=0)
+    return utc
 
+
+def _compass(az):
+    names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+    return names[int(((az % 360.0) + 22.5) // 45.0) % 8]
+
+
+def _cmd_where(args):
+    utc = observation_utc(args)
+    jd = coords.julian_date(utc)
+    print("observing %s UTC from %.4f, %.4f%s"
+          % (utc, args.lat, args.lon,
+             "" if not args.no_refraction else " (geometric altitudes)"))
+    for name in args.objects:
+        try:
+            p = sky.locate(name, args.lat, args.lon, jd,
+                           refraction=not args.no_refraction)
+        except KeyError as exc:
+            raise SystemExit(exc.args[0])
+        ra_h = p["ra"] / 15.0
+        dec = abs(p["dec"])
+        extra = ""
+        if "mag" in p:
+            extra = "  mag %.2f" % p["mag"]
+        elif p["kind"] == "moon":
+            extra = "  %.0f km" % p["dist"]
+        elif "dist" in p:
+            extra = "  %.3f AU" % p["dist"]
+        print("  %-12s alt %+6.2f  az %6.2f %-2s  RA %02dh%04.1fm  Dec %s%02d\u00b0%04.1f'%s%s"
+              % (p["name"], p["alt"], p["az"], _compass(p["az"]),
+                 int(ra_h), (ra_h % 1.0) * 60.0,
+                 "-" if p["dec"] < 0 else "+", int(dec), (dec % 1.0) * 60.0,
+                 extra, "" if p["alt"] >= 0.0 else "  (below horizon)"))
+
+
+def _cmd_chart(args):
+    utc = observation_utc(args)
     title = args.title or "Starcart sky chart"
     html, info = chart_mod.render_chart_html(
         args.lat, args.lon, utc, size=args.size, label_mag=args.label_mag,
@@ -154,9 +201,11 @@ def _cmd_chart(args):
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
+    validate_chart_args(parser, args)
     if args.command == "chart":
-        validate_chart_args(parser, args)
         _cmd_chart(args)
+    elif args.command == "where":
+        _cmd_where(args)
 
 
 if __name__ == "__main__":

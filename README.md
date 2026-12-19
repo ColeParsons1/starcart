@@ -170,6 +170,25 @@ python3 -m starcart chart --lat 35.2 --lon -80.8 --size 1000 --label-mag 2.2 --n
 | `--no-guides` | off | omit the ecliptic and celestial-equator lines |
 | `--no-refraction` | off | plot geometric altitudes instead of refracted (as-seen) ones |
 
+### Where is it?
+
+`where` prints the apparent position of any catalog star, planet, the Sun
+or the Moon (names are case-insensitive; typos get suggestions). It takes
+the same observer options as `chart`:
+
+```text
+$ python3 -m starcart where Sirius saturn Moon Sun Polaris --lat 35.2 --lon -80.8 --when "2026-12-18 21:00"
+observing 2026-12-19 02:00:00 UTC from 35.2000, -80.8000
+  Sirius       alt  +9.78  az 118.56 SE  RA 06h46.4m  Dec -16°44.6'  mag -1.46
+  Saturn       alt +46.66  az 224.01 SW  RA 00h33.6m  Dec +00°53.6'  9.176 AU
+  Moon         alt +59.48  az 223.50 SW  RA 01h05.2m  Dec +11°40.0'  378446 km
+  Sun          alt -45.31  az 271.25 W   RA 17h47.6m  Dec -23°24.4'  0.984 AU  (below horizon)
+  Polaris      alt +35.83  az   0.14 N   RA 03h08.8m  Dec +89°22.9'  mag 1.98
+```
+
+RA/Dec here are apparent (equator and equinox of date), so they differ
+from the J2000 catalog values by precession, nutation and aberration.
+
 ### Library use
 
 ```python
