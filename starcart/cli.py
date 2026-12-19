@@ -1,6 +1,7 @@
 """Command-line interface for starcart."""
 
 import argparse
+import math
 from datetime import datetime, timedelta
 
 from . import chart as chart_mod
@@ -56,6 +57,21 @@ def build_parser():
     return parser
 
 
+def validate_chart_args(parser, args):
+    """Reject observer and rendering options that would give a bogus chart."""
+    for name in ("lat", "lon", "tz_hours", "label_mag"):
+        if not math.isfinite(getattr(args, name)):
+            parser.error("--%s must be a finite number" % name.replace("_", "-"))
+    if not -90.0 <= args.lat <= 90.0:
+        parser.error("--lat must be between -90 and 90 degrees (got %g)" % args.lat)
+    if not -180.0 <= args.lon <= 360.0:
+        parser.error("--lon must be between -180 and 360 degrees (got %g)" % args.lon)
+    if not -14.0 <= args.tz_hours <= 14.0:
+        parser.error("--tz-hours must be between -14 and +14 (got %g)" % args.tz_hours)
+    if not 320 <= args.size <= 8000:
+        parser.error("--size must be between 320 and 8000 pixels (got %d)" % args.size)
+
+
 def _cmd_chart(args):
     if args.when is not None:
         local = parse_when(args.when)
@@ -72,8 +88,11 @@ def _cmd_chart(args):
         args.lat, args.lon, utc, size=args.size, label_mag=args.label_mag,
         title=title, figures=not args.no_figures,
     )
-    with open(args.out, "w", encoding="utf-8") as fh:
-        fh.write(html)
+    try:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write(html)
+    except OSError as exc:
+        raise SystemExit("cannot write %s: %s" % (args.out, exc.strerror))
     print("observing %s UTC (JD %.4f, LST %.2f deg)" % (utc, info["julian_date"], info["lst_deg"]))
     print("sun altitude: %+.1f deg" % info["sun_alt"])
     print("%d stars, %d planets and %d constellation segments above the "
@@ -85,8 +104,10 @@ def _cmd_chart(args):
 
 
 def main(argv=None):
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
     if args.command == "chart":
+        validate_chart_args(parser, args)
         _cmd_chart(args)
 
 

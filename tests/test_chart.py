@@ -96,6 +96,21 @@ class TestCLI(unittest.TestCase):
                 cli.main(["chart", "--lat", "0", "--lon", "0",
                           "--when", "garbage", "--out", os.devnull])
 
+    def test_out_of_range_options_rejected(self):
+        bad = [["--lat", "120", "--lon", "0"],
+               ["--lat", "35", "--lon", "-200"],
+               ["--lat", "nan", "--lon", "0"],
+               ["--lat", "35", "--lon", "0", "--size", "-5"],
+               ["--lat", "35", "--lon", "0", "--tz-hours", "30"]]
+        for extra in bad:
+            with self.subTest(extra=extra):
+                err = io.StringIO()
+                with self.assertRaises(SystemExit) as ctx:
+                    with contextlib.redirect_stderr(err):
+                        cli.main(["chart"] + extra + ["--out", os.devnull])
+                self.assertEqual(ctx.exception.code, 2)
+                self.assertIn("must be", err.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
