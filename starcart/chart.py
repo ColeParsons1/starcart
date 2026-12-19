@@ -3,9 +3,9 @@
 import html as html_lib
 import math
 
-from . import catalog, constellations, coords, planets, projections
+from . import catalog, constellations, coords, moon, planets, projections
 
-__all__ = ["render_chart_svg", "render_chart_html"]
+__all__ = ["render_chart_svg", "render_chart_html", "moon_glyph"]
 
 SKY_FILL = "#0c1228"
 OUTSIDE_FILL = "#05070f"
@@ -31,6 +31,29 @@ def _star_radius(mag):
 
 def _star_opacity(mag):
     return min(1.0, max(0.35, 0.95 - 0.16 * mag))
+
+
+MOON_LIT = "#f3f0dc"
+MOON_DARK = "#2a3150"
+
+
+def moon_glyph(x, y, r, fraction, waxing_angle_deg):
+    """SVG for a Moon disk of radius ``r`` at (x, y) showing its phase.
+
+    ``fraction`` is the illuminated fraction (0..1) and
+    ``waxing_angle_deg`` the screen direction of the bright limb (degrees,
+    0 = +x, measured clockwise because SVG y points down), i.e. toward
+    the Sun.
+    """
+    f = max(0.0, min(1.0, fraction))
+    rx = abs(1.0 - 2.0 * f) * r
+    sweep = 1 if f > 0.5 else 0
+    lit = ('<path d="M 0 %.2f A %.2f %.2f 0 0 1 0 %.2f '
+           'A %.2f %.2f 0 0 %d 0 %.2f Z" fill="%s"/>'
+           % (-r, r, r, r, rx, r, sweep, -r, MOON_LIT))
+    return ('<g transform="translate(%.1f %.1f) rotate(%.1f)">'
+            '<circle r="%.2f" fill="%s" stroke="%s" stroke-width="0.8"/>%s</g>'
+            % (x, y, waxing_angle_deg, r, MOON_DARK, MOON_LIT, lit))
 
 
 def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
@@ -152,6 +175,20 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
             'fill="%s">%s</text>' % (x + 9, y - 6, PLANET_FILL, name))
         bodies_drawn += 1
 
+    # The Moon: of-date position, nutated, then lowered by diurnal parallax.
+    m_ra, m_dec, m_dist = moon.moon_radec(jd)
+    m_ra, m_dec = coords.nutate(m_ra, m_dec, jd)
+    m_alt, m_az = coords.alt_az(m_ra, m_dec, lat, last)
+    _lon, _lat, m_par = moon.moon_ecliptic(jd)
+    m_alt = moon.topocentric_altitude(m_alt, m_par)
+    if refraction:
+        m_alt = coords.apparent_altitude(m_alt)
+    fraction, elong, waxing = moon.moon_phase(jd)
+    moon_info = {"alt": m_alt, "az": m_az, "ra": m_ra, "dec": m_dec,
+                 "dist_km": m_dist, "fraction": fraction,
+                 "phase": moon.phase_name(fraction, waxing),
+                 "elongation": elong, "visible": m_alt >= 0.0}
+
     sun_ra, sun_dec, _ = planets.sun_radec(jd)
     sun_alt, sun_az = geometric(sun_ra, sun_dec)  # twilight uses true alt
     sun_seen, _ = horizontal(sun_ra, sun_dec)
@@ -161,6 +198,18 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
             '<title>Sun</title></circle>' % (x, y))
         add('<text x="%.1f" y="%.1f" font-size="13" font-weight="bold" '
             'fill="#ffd75e">Sun</text>' % (x + 11, y - 7))
+
+    if moon_info["visible"]:
+        mx, my = px(*projections.project(m_alt, m_az))
+        # Bright limb points toward the Sun's (possibly sub-horizon) spot.
+        sx, sy = px(*projections.project(sun_seen, sun_az,
+                                          clip_to_horizon=False))
+        angle = math.degrees(math.atan2(sy - my, sx - mx))
+        add('<g id="moon"><title>Moon: %s, %d%% lit</title>%s</g>'
+            % (moon_info["phase"], round(fraction * 100),
+               moon_glyph(mx, my, 9.0, fraction, angle)))
+        add('<text x="%.1f" y="%.1f" font-size="13" font-weight="bold" '
+            'fill="%s">Moon</text>' % (mx + 12, my - 8, MOON_LIT))
 
     # Horizon circle and compass.
     add('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="none" stroke="%s" '
@@ -184,6 +233,7 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
         "segments_drawn": n_segments,
         "refraction": bool(refraction),
         "planets": visible_planets,
+        "moon": moon_info,
     }
     return "".join(parts), info
 
@@ -217,6 +267,11 @@ def render_chart_html(lat, lon, utc, size=820, label_mag=1.6,
     table = ("<table><tr><th>Planet</th><th>Altitude</th><th>Azimuth</th>"
              "<th>RA (J2000)</th><th>Dec</th><th>Distance</th></tr>%s</table>"
              % rows) if rows else "<p>No planets above the horizon.</p>"
+    m = info["moon"]
+    moon_note = "Moon: %s, %d%% lit, %s." % (
+        m["phase"], round(m["fraction"] * 100),
+        "altitude %.1f&#176; azimuth %.1f&#176; %s" % (m["alt"], m["az"], _compass(m["az"]))
+        if m["visible"] else "below the horizon")
     sun_note = (
         "Sun is %.1f&#176; below the horizon (night)." % -info["sun_alt"]
         if info["sun_alt"] < 0
@@ -250,6 +305,7 @@ def render_chart_html(lat, lon, utc, size=820, label_mag=1.6,
 <p class="meta">Latitude {lat:.4f}&#176;, longitude {lon:.4f}&#176; &middot; {when} &middot; {sun_note}</p>
 <div class="chart">{svg}</div>
 {table}
+<p class="meta" style="text-align:center;margin-top:10px">{moon_note}</p>
 <div class="legend">
   Whole-sky stereographic chart: zenith at the centre, horizon as the outer circle,
   north up and <b>east to the left</b> (as seen looking up).
@@ -257,6 +313,7 @@ def render_chart_html(lat, lon, utc, size=820, label_mag=1.6,
   opacity scale with brightness.
   <span class="swatch" style="background:#ff9e3d"></span>Planet.
   <span class="swatch" style="background:#ffd75e"></span>Sun.
+  <span class="swatch" style="background:#f3f0dc"></span>Moon, drawn in its phase with the lit limb toward the Sun.
   <span class="swatch" style="background:#5c7bb5;border-radius:0;height:2px"></span>Constellation figure.
   Dashed rings mark 30&#176; and 60&#176; altitude; spokes every 30&#176; of azimuth.
   {refraction_note}
@@ -272,6 +329,7 @@ def render_chart_html(lat, lon, utc, size=820, label_mag=1.6,
         lon=lon,
         when=when,
         sun_note=sun_note,
+        moon_note=moon_note,
         svg=svg,
         table=table,
         n_stars=info["stars_drawn"],

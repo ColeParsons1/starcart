@@ -142,6 +142,10 @@ def _cmd_chart(args):
                        info["segments_drawn"]))
     for p in info["planets"]:
         print("  %-8s alt %5.1f  az %5.1f" % (p["name"], p["alt"], p["az"]))
+    m = info["moon"]
+    print("  %-8s alt %5.1f  az %5.1f  (%s, %d%% lit)%s"
+          % ("Moon", m["alt"], m["az"], m["phase"], round(m["fraction"] * 100),
+             "" if m["visible"] else " below horizon"))
     print("wrote %s" % args.out)
 
 

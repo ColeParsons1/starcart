@@ -8,7 +8,8 @@ single HTML page. Pure Python 3, standard library only.
 The committed [`sky.html`](sky.html) is the sky over Charlotte, NC on
 2026-12-18 at 21:00 EST (02:00 UTC on Dec 19): Orion climbing in the
 south-east, Sirius just risen, the Pegasus square sinking in the west,
-Cassiopeia near the zenith and Saturn in the south-west.
+Cassiopeia near the zenith, and a 69%-lit waxing gibbous Moon just
+above Saturn in the south-west.
 
 ## The hard system
 
@@ -97,6 +98,11 @@ Given a latitude, longitude and local time, `starcart`:
   century rates, Newton-iterated Kepler equation, heliocentric to
   geocentric equatorial conversion; Sun position and altitude. Checked
   against published 2025-2026 opposition and elongation dates.
+- **Moon** (`starcart/moon.py`) - Astronomical Almanac low-precision
+  series for longitude, latitude and parallax (~0.3 deg), phase name and
+  illuminated fraction, and topocentric (diurnal parallax) altitude. The
+  chart draws it in its phase with the bright limb toward the Sun. Checked
+  against the 2024 and 2026 solar eclipses and three total lunar eclipses.
 - **Constellation figures** (`starcart/constellations.py`) - 22 stick
   figures (Orion, the Big Dipper, Cassiopeia, Scorpius, Crux, ...) built
   only from catalog stars.
@@ -128,6 +134,7 @@ observing 2026-12-19 02:00:00 UTC (JD 2461393.5833, LST 36.89 deg)
 sun altitude: -45.3 deg
 84 stars, 1 planets and 55 constellation segments above the horizon
   Saturn   alt  46.7  az 224.0
+  Moon     alt  59.5  az 223.5  (Waxing Gibbous, 69% lit)
 wrote sky.html
 ```
 
@@ -217,8 +224,9 @@ refraction (Saemundsson's formula, ~29 arcmin at the true horizon,
 checked against Bennett's inverse formula to 0.1 arcmin); the Sun's
 altitude reported for twilight is geometric. Star and planet positions
 are apparent places (nutation to ~0.5 arcsec, aberration including the
-e-terms) placed with apparent sidereal time. Not modelled: proper
-motion, planetary light-time, and the Moon.
+e-terms) placed with apparent sidereal time. The Moon is good to
+about 0.3 deg (it is placed topocentrically, which matters: its parallax
+is up to 1 deg). Not modelled: proper motion and planetary light-time.
 
 ## Roadmap
 
@@ -228,9 +236,9 @@ is hard-problem work on the coordinate/ephemeris chain:
 - **Proper motion for the catalog stars** — currently zero; the
   brightest stars move up to 1.3 arcsec/yr, which matters for
   multi-decade charts and for precessing the era near 2100.
-- **The Moon** — an ELP-class mean-element reduction with phase,
-  bringing the last naked-eye body and its ~0.5 deg parallax into the
-  accuracy budget.
+- **A better Moon** — the current short series is good to ~0.3 deg;
+  the full Meeus ch. 47 (ELP-2000/82 truncated) series would bring it to
+  ~10 arcsec.
 - **A published-ephemeris regression harness** — a checked-in table of
   USNO/JPL RA/Dec values sampled over decades, scored in arcsec, so
   every pipeline change is measured against ground truth rather than

@@ -77,6 +77,25 @@ class TestChartSVG(unittest.TestCase):
         # The Sun's altitude (used for twilight) stays geometric.
         self.assertEqual(self.info["sun_alt"], geo["sun_alt"])
 
+    def test_moon_drawn_with_phase(self):
+        m = self.info["moon"]
+        self.assertTrue(m["visible"])
+        self.assertEqual(m["phase"], "Waxing Gibbous")  # full Moon is Dec 24
+        self.assertGreater(m["fraction"], 0.5)
+        root = ET.fromstring(self.svg)
+        groups = [g for g in root.iter(SVG_NS + "g") if g.get("id") == "moon"]
+        self.assertEqual(len(groups), 1)
+        self.assertIn("Waxing Gibbous", groups[0].find(SVG_NS + "title").text)
+
+    def test_moon_glyph_terminator(self):
+        # Crescent: terminator bulges toward the lit side (sweep 0);
+        # gibbous: away from it (sweep 1); quarter: straight line.
+        self.assertIn("0 0 0 0 -9.00", chart.moon_glyph(0, 0, 9, 0.2, 0))
+        self.assertIn("0 0 1 0 -9.00", chart.moon_glyph(0, 0, 9, 0.8, 0))
+        self.assertIn("A 0.00 9.00", chart.moon_glyph(0, 0, 9, 0.5, 0))
+        ET.fromstring('<svg xmlns="http://www.w3.org/2000/svg">%s</svg>'
+                      % chart.moon_glyph(10, 10, 9, 0.3, 45))
+
     def test_deterministic(self):
         again, _ = chart.render_chart_svg(
             CHARLOTTE[0], CHARLOTTE[1], self.utc, size=800)
