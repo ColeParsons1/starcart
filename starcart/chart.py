@@ -33,6 +33,54 @@ def _star_opacity(mag):
     return min(1.0, max(0.35, 0.95 - 0.16 * mag))
 
 
+def _text_box(x, y, text, font_size, anchor_end=False):
+    """Approximate bounding box (x0, y0, x1, y1) of an SVG text run."""
+    width = 0.58 * font_size * len(text)
+    x0 = x - width if anchor_end else x
+    return (x0, y - 0.8 * font_size, x0 + width, y + 0.2 * font_size)
+
+
+def _overlap(a, b):
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    return w * h if w > 0 and h > 0 else 0.0
+
+
+def place_labels(requests, size):
+    """Choose a non-overlapping position for each label.
+
+    ``requests`` are ``(x, y, offset, text, font_size, attrs)`` in priority
+    order: the marker centre, its radius plus padding, the text and extra
+    SVG attributes.  Each label tries the four diagonal corners of its
+    marker, then beside it, then one line further out, and takes the first spot that does not
+    overlap an earlier label or leave the image, else the least-overlapping
+    one.  Returns SVG ``<text>`` elements and the chosen boxes.
+    """
+    placed, out = [], []
+    for x, y, off, text, fs, attrs in requests:
+        spots = [(x + off, y - off, False), (x + off, y + off + 0.8 * fs, False),
+                 (x - off, y - off, True), (x - off, y + off + 0.8 * fs, True),
+                 (x + off, y + 0.3 * fs, False), (x - off, y + 0.3 * fs, True),
+                 (x + off, y - off - fs, False), (x - off, y - off - fs, True),
+                 (x + off, y + off + 1.8 * fs, False),
+                 (x - off, y + off + 1.8 * fs, True)]
+        best = None
+        for tx, ty, end in spots:
+            box = _text_box(tx, ty, text, fs, end)
+            cost = sum(_overlap(box, b) for b in placed)
+            if box[0] < 0 or box[2] > size or box[1] < 0 or box[3] > size:
+                cost += 1e6
+            if best is None or cost < best[0]:
+                best = (cost, tx, ty, end, box)
+            if cost == 0:
+                break
+        _cost, tx, ty, end, box = best
+        placed.append(box)
+        out.append('<text x="%.1f" y="%.1f" font-size="%d"%s%s>%s</text>'
+                   % (tx, ty, fs, ' text-anchor="end"' if end else "", attrs, text))
+    return out, placed
+
+
 MOON_LIT = "#f3f0dc"
 MOON_DARK = "#2a3150"
 
@@ -144,8 +192,10 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
             n_segments += 1
         add('</g>')
 
-    # Stars.
+    # Stars.  Labels are collected and placed last, by priority.
     drawn = 0
+    star_labels = []
+    body_labels = []
     for star in catalog.STARS:
         alt, az = star_altaz[star.name]
         if alt < 0.3:
@@ -156,8 +206,8 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
             '<title>%s (mag %.2f)</title></circle>'
             % (x, y, r, STAR_FILL, _star_opacity(star.mag), star.name, star.mag))
         if star.mag <= label_mag:
-            add('<text x="%.1f" y="%.1f" font-size="12" fill="%s">%s</text>'
-                % (x + r + 3, y - r - 2, STAR_LABEL_FILL, star.name))
+            star_labels.append((star.mag, (x, y, r + 2.5, star.name, 12,
+                                           ' fill="%s"' % STAR_LABEL_FILL)))
         drawn += 1
 
     # Planets (and the Sun when it is up).
@@ -174,8 +224,8 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
         add('<circle cx="%.1f" cy="%.1f" r="6" fill="%s" stroke="%s" '
             'stroke-width="1.2"><title>%s</title></circle>'
             % (x, y, PLANET_FILL, PLANET_STROKE, name))
-        add('<text x="%.1f" y="%.1f" font-size="13" font-weight="bold" '
-            'fill="%s">%s</text>' % (x + 9, y - 6, PLANET_FILL, name))
+        body_labels.append((x, y, 8.0, name, 13,
+                            ' font-weight="bold" fill="%s"' % PLANET_FILL))
         bodies_drawn += 1
 
     # The Moon: of-date position, nutated, then lowered by diurnal parallax.
@@ -197,8 +247,8 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
         x, y = px(*projections.project(sun_seen, sun_az))
         add('<circle cx="%.1f" cy="%.1f" r="8" fill="#ffd75e" opacity="0.95">'
             '<title>Sun</title></circle>' % (x, y))
-        add('<text x="%.1f" y="%.1f" font-size="13" font-weight="bold" '
-            'fill="#ffd75e">Sun</text>' % (x + 11, y - 7))
+        body_labels.insert(0, (x, y, 10.0, "Sun", 13,
+                               ' font-weight="bold" fill="#ffd75e"'))
 
     if moon_info["visible"]:
         mx, my = px(*projections.project(m_alt, m_az))
@@ -209,8 +259,13 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
         add('<g id="moon"><title>Moon: %s, %d%% lit</title>%s</g>'
             % (moon_info["phase"], round(fraction * 100),
                moon_glyph(mx, my, 9.0, fraction, angle)))
-        add('<text x="%.1f" y="%.1f" font-size="13" font-weight="bold" '
-            'fill="%s">Moon</text>' % (mx + 12, my - 8, MOON_LIT))
+        body_labels.insert(0, (mx, my, 10.0, "Moon", 13,
+                               ' font-weight="bold" fill="%s"' % MOON_LIT))
+
+    star_labels.sort(key=lambda item: item[0])
+    texts, label_boxes = place_labels(
+        body_labels + [req for _mag, req in star_labels], size)
+    add('<g id="labels">%s</g>' % "".join(texts))
 
     # Horizon circle and compass.
     add('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="none" stroke="%s" '
@@ -233,6 +288,7 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
         "sun_alt": sun_alt,
         "twilight": phase,
         "segments_drawn": n_segments,
+        "label_boxes": label_boxes,
         "refraction": bool(refraction),
         "planets": visible_planets,
         "moon": moon_info,

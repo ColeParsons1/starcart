@@ -97,6 +97,23 @@ class TestChartSVG(unittest.TestCase):
         ET.fromstring('<svg xmlns="http://www.w3.org/2000/svg">%s</svg>'
                       % chart.moon_glyph(10, 10, 9, 0.3, 45))
 
+    def test_labels_do_not_overlap(self):
+        # Castor and Pollux used to print on top of each other.
+        for label_mag in (1.6, 2.5):
+            svg, info = chart.render_chart_svg(
+                CHARLOTTE[0], CHARLOTTE[1], self.utc, size=800,
+                label_mag=label_mag)
+            boxes = info["label_boxes"]
+            self.assertGreater(len(boxes), 10)
+            for i, a in enumerate(boxes):
+                self.assertTrue(0 <= a[0] and a[2] <= 800, a)
+                for b in boxes[:i]:
+                    self.assertEqual(chart._overlap(a, b), 0.0, (a, b))
+        root = ET.fromstring(self.svg)
+        texts = [t.text for t in root.iter(SVG_NS + "text")]
+        for name in ("Castor", "Pollux", "Saturn", "Moon"):
+            self.assertIn(name, texts)
+
     def test_deterministic(self):
         again, _ = chart.render_chart_svg(
             CHARLOTTE[0], CHARLOTTE[1], self.utc, size=800)
