@@ -1,9 +1,12 @@
 """Bright-star catalog for starcart.
 
 The table below holds approximate J2000.0 positions and visual magnitudes
-for about 180 of the brightest naked-eye stars, cross-checked against
-standard references (Yale Bright Star Catalogue summaries and widely
-published star charts).  Positions are stored as
+for 185 of the brightest naked-eye stars.  Every position was compared
+on 2026-12-18 against the Hipparcos-derived J2000 coordinates quoted in
+each star's Wikipedia infobox: all agree to within 0.25 arcmin (eight
+entries that were off by 0.4 to 433 arcmin were corrected).  Magnitudes
+are combined-light values for close doubles and typical values for
+variables.  Positions are stored as
 
     (name, RA hours, RA minutes, RA seconds,
            Dec degrees (signed), Dec minutes, Dec seconds (absolute),
@@ -103,7 +106,7 @@ _RAW = [
     ("Enif", 21, 44, 11.2, 9, 52, 30, 2.39),
     ("Scheat", 23, 3, 46.5, 28, 4, 58, 2.42),
     ("Sabik", 17, 10, 22.7, -15, 43, 30, 2.43),
-    ("Alderamin", 21, 18, 34.8, 64, 22, 39, 2.45),
+    ("Alderamin", 21, 18, 34.8, 62, 35, 8, 2.45),
     ("Aludra", 7, 24, 5.7, -29, 18, 11, 2.45),
     ("Markeb", 9, 22, 7.9, -55, 0, 37, 2.50),
     ("Menkar", 3, 2, 16.8, 4, 5, 23, 2.53),
@@ -119,7 +122,7 @@ _RAW = [
     ("Mahasim", 5, 59, 43.3, 37, 12, 45, 2.62),
     ("Acrab", 16, 5, 26.2, -19, 48, 19, 2.62),
     ("Unukalhai", 15, 44, 16.1, 6, 25, 32, 2.63),
-    ("Sheratan", 1, 54, 16.0, 20, 48, 29, 2.64),
+    ("Sheratan", 1, 54, 38.4, 20, 48, 29, 2.64),
     ("Kraz", 12, 34, 23.4, -23, 23, 48, 2.65),
     ("Phact", 5, 39, 39.0, -34, 4, 26, 2.65),
     ("Muphrid", 13, 54, 41.1, 18, 23, 51, 2.68),
@@ -142,9 +145,9 @@ _RAW = [
     ("Nihal", 5, 28, 14.7, -20, 45, 44, 2.84),
     ("Vindemiatrix", 13, 2, 10.6, 10, 57, 33, 2.83),
     ("Algenib", 0, 13, 14.2, 15, 11, 1, 2.83),
-    ("Beta Trianguli Australis", 15, 55, 24.0, -63, 18, 8, 2.85),
+    ("Beta Trianguli Australis", 15, 55, 8.6, -63, 25, 51, 2.85),
     ("Zeta Persei", 3, 54, 7.9, 31, 53, 1, 2.85),
-    ("Deneb Algedi", 22, 17, 7.4, -16, 7, 38, 2.85),
+    ("Deneb Algedi", 21, 47, 2.4, -16, 7, 38, 2.85),
     ("Alpha Hydri", 1, 58, 46.2, -61, 34, 11, 2.86),
     ("Alpha Tucanae", 22, 18, 30.2, -60, 15, 35, 2.86),
     ("Alcyone", 3, 47, 29.1, 24, 6, 18, 2.87),
@@ -153,8 +156,8 @@ _RAW = [
     ("Sadalsuud", 21, 31, 33.5, -5, 34, 16, 2.87),
     ("Acamar", 2, 58, 15.7, -40, 18, 17, 2.88),
     ("Gomeisa", 7, 27, 9.1, 8, 17, 22, 2.89),
-    ("Epsilon Persei", 3, 57, 54.9, 40, 0, 36, 2.89),
-    ("Cor Caroli", 12, 33, 44.3, 38, 18, 40, 2.89),
+    ("Epsilon Persei", 3, 57, 51.2, 40, 0, 37, 2.89),
+    ("Cor Caroli", 12, 56, 1.7, 38, 19, 6, 2.89),
     ("Pi Scorpii", 15, 58, 51.1, -26, 6, 51, 2.89),
     ("Gamma Trianguli Australis", 15, 18, 54.6, -68, 40, 47, 2.89),
     ("Algorab", 12, 29, 51.9, -16, 30, 55, 2.95),
@@ -165,13 +168,13 @@ _RAW = [
     ("Xamidimura", 16, 51, 52.2, -38, 2, 39, 2.98),
     ("Gamma Boötis", 14, 32, 4.7, 38, 18, 28, 3.04),
     ("Mira", 2, 19, 20.8, -2, 58, 39, 3.04),
-    ("Almaaz", 5, 3, 27.7, 43, 49, 24, 3.03),
+    ("Almaaz", 5, 1, 58.1, 43, 49, 24, 3.03),
     ("Aldhanab", 21, 53, 55.7, -37, 21, 54, 3.00),
     ("Pherkad", 15, 20, 43.7, 71, 50, 2, 3.00),
     ("Delta Persei", 3, 42, 55.4, 47, 47, 15, 3.01),
     ("Albireo", 19, 30, 43.3, 27, 57, 35, 3.05),
     ("Alfirk", 21, 28, 39.6, 70, 33, 38, 3.23),
-    ("Sulafat", 18, 58, 56.6, 32, 41, 0, 3.25),
+    ("Sulafat", 18, 58, 56.6, 32, 41, 22, 3.25),
     ("Epsilon Ophiuchi", 16, 18, 19.2, -4, 41, 33, 3.24),
     ("Errai", 23, 39, 20.8, 77, 37, 55, 3.21),
     ("Meissa", 5, 35, 8.3, 9, 56, 3, 3.39),

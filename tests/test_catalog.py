@@ -53,6 +53,23 @@ class TestCatalog(unittest.TestCase):
             self.assertAlmostEqual(star.ra_deg / 15.0, ra_h, delta=0.002)
             self.assertAlmostEqual(star.dec_deg, dec, delta=0.01)
 
+    def test_corrected_positions(self):
+        # Entries that were wrong by 0.4 to 433 arcmin, checked against the
+        # Hipparcos (van Leeuwen 2007) J2000 values: (RA hours, Dec deg).
+        refs = {"Alderamin": (21.30966, 62.58557),
+                "Sheratan": (1.91067, 20.80803),
+                "Deneb Algedi": (21.78401, -16.12729),
+                "Cor Caroli": (12.93380, 38.31838),
+                "Almaaz": (5.03282, 43.82331),
+                "Beta Trianguli Australis": (15.91905, -63.43073),
+                "Epsilon Persei": (3.96423, 40.01022),
+                "Sulafat": (18.98240, 32.68956)}
+        for name, (ra_h, dec) in refs.items():
+            with self.subTest(name=name):
+                star = catalog.get_star(name)
+                self.assertAlmostEqual(star.ra_deg / 15.0, ra_h, delta=0.0003)
+                self.assertAlmostEqual(star.dec_deg, dec, delta=0.005)
+
     def test_constellation_figures_resolve(self):
         segs = list(constellations.segments())
         self.assertGreater(len(segs), 80)
