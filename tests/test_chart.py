@@ -149,6 +149,21 @@ class TestChartSVG(unittest.TestCase):
         self.assertEqual(chart.great_circle_paths([(-1, 0), (-2, 9)],
                                                   lambda a, z: (a, z)), [])
 
+    def test_mag_limit_hides_faint_stars_and_their_segments(self):
+        svg, info = chart.render_chart_svg(CHARLOTTE[0], CHARLOTTE[1],
+                                           self.utc, size=800, mag_limit=1.0)
+        root = ET.fromstring(svg)
+        mags = [float(t.text.rsplit("mag ", 1)[1].rstrip(")"))
+                for t in root.iter(SVG_NS + "title") if "(mag " in t.text]
+        self.assertTrue(mags)
+        self.assertLessEqual(max(mags), 1.0)
+        self.assertLess(info["stars_drawn"], self.info["stars_drawn"])
+        self.assertLess(info["segments_drawn"], self.info["segments_drawn"])
+        # Betelgeuse (0.50) and Rigel (0.13) stay; Bellatrix (1.64) goes.
+        titles = [t.text for t in root.iter(SVG_NS + "title")]
+        self.assertIn("Rigel (mag 0.13)", titles)
+        self.assertNotIn("Bellatrix (mag 1.64)", titles)
+
     def test_deterministic(self):
         again, _ = chart.render_chart_svg(
             CHARLOTTE[0], CHARLOTTE[1], self.utc, size=800)

@@ -130,7 +130,7 @@ def great_circle_paths(points, project_fn):
 
 
 def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
-                     refraction=True, guides=True):
+                     refraction=True, guides=True, mag_limit=None):
     """Render an all-sky chart as an SVG string.
 
     ``utc`` is the observation instant as a naive UTC datetime.  Catalog
@@ -157,6 +157,9 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
 
     star_altaz = {s.name: horizontal(s.ra_deg, s.dec_deg)
                   for s in catalog.STARS}
+
+    def shown(star):
+        return mag_limit is None or star.mag <= mag_limit
 
     size = max(320, int(size))
     cx = cy = size / 2.0
@@ -226,6 +229,8 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
         add('<g id="figures" stroke="%s" stroke-width="1" opacity="0.55">'
             % FIGURE_STROKE)
         for _fig, a, b in constellations.segments():
+            if not (shown(a) and shown(b)):
+                continue
             alt_a, az_a = star_altaz[a.name]
             alt_b, az_b = star_altaz[b.name]
             if alt_a < 0.3 or alt_b < 0.3:
@@ -242,6 +247,8 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
     star_labels = []
     body_labels = []
     for star in catalog.STARS:
+        if not shown(star):
+            continue
         alt, az = star_altaz[star.name]
         if alt < 0.3:
             continue  # clipped by the horizon
@@ -355,11 +362,12 @@ def _compass(az):
 
 def render_chart_html(lat, lon, utc, size=820, label_mag=1.6,
                       title="Starcart sky chart", figures=True,
-                      refraction=True, guides=True):
+                      refraction=True, guides=True, mag_limit=None):
     """Render a self-contained HTML page wrapping the chart SVG."""
     svg, info = render_chart_svg(lat, lon, utc, size=size,
                                  label_mag=label_mag, figures=figures,
-                                 refraction=refraction, guides=guides)
+                                 refraction=refraction, guides=guides,
+                                 mag_limit=mag_limit)
     when = info["utc"].strftime("%Y-%m-%d %H:%M UTC")
     rows = "".join(
         "<tr><td>%s</td><td>%.1f&#176;</td><td>%.1f&#176; %s</td>"

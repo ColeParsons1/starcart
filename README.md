@@ -152,6 +152,10 @@ python3 -m starcart chart --lat -33.87 --lon 151.21 --when "2026-12-18 23:00" --
 # Independence Day fireworks sky, with US Eastern daylight time applied
 python3 -m starcart chart --lat 35.2 --lon -80.8 --when "2026-07-04 21:30" --tz America/New_York --out out/july4.html
 
+# What a light-polluted city sky shows: only stars to magnitude 2
+# (prints "23 stars, 1 planets and 6 constellation segments above the horizon")
+python3 -m starcart chart --lat 35.2 --lon -80.8 --when "2026-12-18 21:00" --mag-limit 2.0 --out out/city.html
+
 # Right now, bigger chart, more labels, no stick figures
 python3 -m starcart chart --lat 35.2 --lon -80.8 --size 1000 --label-mag 2.2 --no-figures --out out/now.html
 ```
@@ -165,6 +169,7 @@ python3 -m starcart chart --lat 35.2 --lon -80.8 --size 1000 --label-mag 2.2 --n
 | `--out` | `sky.html` | output HTML file |
 | `--size` | 820 | chart size in pixels |
 | `--label-mag` | 1.6 | label stars brighter than this magnitude |
+| `--mag-limit` | none | hide stars fainter than this magnitude (and figure lines touching them) |
 | `--title` | "Starcart sky chart" | page title |
 | `--no-figures` | off | omit constellation lines |
 | `--no-guides` | off | omit the ecliptic and celestial-equator lines |

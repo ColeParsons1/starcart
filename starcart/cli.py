@@ -92,6 +92,9 @@ def build_parser():
     c.add_argument("--size", type=int, default=820, help="chart size in pixels")
     c.add_argument("--label-mag", type=float, default=1.6,
                    help="label stars brighter than this magnitude")
+    c.add_argument("--mag-limit", type=float, default=None,
+                   help="hide stars fainter than this magnitude (e.g. 2.0 "
+                        "for a light-polluted city sky)")
     c.add_argument("--title", default=None, help="HTML page title")
     c.add_argument("--no-figures", action="store_true",
                    help="omit constellation stick figures")
@@ -112,7 +115,7 @@ def build_parser():
 
 def validate_chart_args(parser, args):
     """Reject observer and rendering options that would give a bogus chart."""
-    for name in ("lat", "lon", "tz_hours", "label_mag"):
+    for name in ("lat", "lon", "tz_hours", "label_mag", "mag_limit"):
         value = getattr(args, name, None)
         if value is not None and not math.isfinite(value):
             parser.error("--%s must be a finite number" % name.replace("_", "-"))
@@ -220,6 +223,7 @@ def _cmd_chart(args):
         args.lat, args.lon, utc, size=args.size, label_mag=args.label_mag,
         title=title, figures=not args.no_figures,
         refraction=not args.no_refraction, guides=not args.no_guides,
+        mag_limit=args.mag_limit,
     )
     try:
         with open(args.out, "w", encoding="utf-8") as fh:
