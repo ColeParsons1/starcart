@@ -69,6 +69,17 @@ class TestChartSVG(unittest.TestCase):
         self.assertEqual(self.svg, again)
 
 
+class TestChartHTML(unittest.TestCase):
+    def test_title_is_escaped(self):
+        page, _ = chart.render_chart_html(
+            35.2, -80.8, datetime(2026, 12, 19, 2, 0),
+            title='Tom & Jerry\'s <script>alert(1)</script> "sky"')
+        self.assertNotIn("<script>", page)
+        self.assertIn("Tom &amp; Jerry", page)
+        head = page[:page.index("<svg")]
+        self.assertEqual(head.count("&lt;script&gt;"), 2)  # <title> and <h1>
+
+
 class TestCLI(unittest.TestCase):
     def test_parse_when(self):
         self.assertEqual(cli.parse_when("2026-12-18 21:00"),

@@ -1,5 +1,6 @@
 """SVG sky-chart rendering for starcart."""
 
+import html as html_lib
 import math
 
 from . import catalog, constellations, coords, planets, projections
@@ -206,6 +207,7 @@ def render_chart_html(lat, lon, utc, size=820, label_mag=1.6,
         if info["sun_alt"] < 0
         else "Sun is up; only the brightest stars show."
     )
+    title = html_lib.escape(title)
     html = """<!DOCTYPE html>
 <html lang="en">
 <head>
