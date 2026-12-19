@@ -70,9 +70,12 @@ def _kepler(m_rad, e):
     return ecc
 
 
-def _obliquity_deg(jd):
-    t = (jd - _J2000) / 36525.0
-    return 23.439291 - 0.0130042 * t
+# The JPL mean elements are referred to the mean ecliptic and equinox of
+# J2000, so rotating them into the equatorial frame must use the J2000
+# obliquity.  Using the obliquity of date mixed two frames (an error of
+# ~23 arcsec in declination by 2050 and growing linearly); the result is
+# precessed to date afterwards by the caller.
+OBLIQUITY_J2000_DEG = 23.4392911
 
 
 def heliocentric_ecliptic(name, jd):
@@ -105,8 +108,13 @@ def heliocentric_ecliptic(name, jd):
     return x, y, z
 
 
-def _ecliptic_to_equatorial(x, y, z, jd):
-    eps = math.radians(_obliquity_deg(jd))
+def _ecliptic_to_equatorial(x, y, z, jd=None):
+    """Rotate J2000 ecliptic coordinates to the J2000 equatorial frame.
+
+    ``jd`` is accepted for call-site symmetry but does not change the
+    rotation: both frames are fixed at J2000.
+    """
+    eps = math.radians(OBLIQUITY_J2000_DEG)
     xe = x
     ye = y * math.cos(eps) - z * math.sin(eps)
     ze = y * math.sin(eps) + z * math.cos(eps)

@@ -38,6 +38,32 @@ class TestSun(unittest.TestCase):
         self.assertLess(planets.sun_alt(35.2, -80.8, jd), -18.0)
 
 
+class TestFrames(unittest.TestCase):
+    def test_ecliptic_pole_maps_to_j2000_obliquity_at_any_date(self):
+        # J2000 ecliptic -> J2000 equatorial must not depend on the date.
+        for jd in (2451545.0, 2469807.5, 2415020.5):
+            x, y, z = planets._ecliptic_to_equatorial(0.0, 0.0, 1.0, jd)
+            dec = math.degrees(math.asin(z))
+            self.assertAlmostEqual(90.0 - dec, 23.4392911, places=9)
+            self.assertAlmostEqual(x, 0.0, places=12)
+
+    def test_sun_latitude_matches_earth_orbit_plane_in_2100(self):
+        # Undo the equatorial rotation with the J2000 obliquity: the Sun's
+        # ecliptic latitude must equal minus Earth's heliocentric latitude
+        # in the same frame.  With an obliquity of date this was off by
+        # ~47 arcsec at the 2100 solstice.
+        jd = coords.julian_date(datetime(2100, 6, 21, 12, 0))
+        ra, dec, _ = planets.sun_radec(jd)
+        eps = math.radians(23.4392911)
+        ra, dec = math.radians(ra), math.radians(dec)
+        sin_beta = (math.sin(dec) * math.cos(eps)
+                    - math.cos(dec) * math.sin(eps) * math.sin(ra))
+        ex, ey, ez = planets.heliocentric_ecliptic("Earth", jd)
+        earth_beta = math.asin(ez / math.sqrt(ex * ex + ey * ey + ez * ez))
+        self.assertAlmostEqual(math.degrees(math.asin(sin_beta)),
+                               -math.degrees(earth_beta), delta=1e-9)
+
+
 class TestPlanetEvents(unittest.TestCase):
     """Published opposition / elongation dates as an end-to-end check."""
 
