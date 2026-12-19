@@ -88,6 +88,8 @@ def build_parser():
     c.add_argument("--title", default=None, help="HTML page title")
     c.add_argument("--no-figures", action="store_true",
                    help="omit constellation stick figures")
+    c.add_argument("--no-guides", action="store_true",
+                   help="omit the ecliptic and celestial equator lines")
     c.add_argument("--no-refraction", action="store_true",
                    help="plot geometric altitudes instead of the refracted "
                         "positions seen through the atmosphere")
@@ -128,7 +130,7 @@ def _cmd_chart(args):
     html, info = chart_mod.render_chart_html(
         args.lat, args.lon, utc, size=args.size, label_mag=args.label_mag,
         title=title, figures=not args.no_figures,
-        refraction=not args.no_refraction,
+        refraction=not args.no_refraction, guides=not args.no_guides,
     )
     try:
         with open(args.out, "w", encoding="utf-8") as fh:

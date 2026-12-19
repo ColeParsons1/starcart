@@ -107,7 +107,9 @@ Given a latitude, longitude and local time, `starcart`:
   figures (Orion, the Big Dipper, Cassiopeia, Scorpius, Crux, ...) built
   only from catalog stars.
 - **SVG / HTML chart** (`starcart/chart.py`) - deterministic output, star
-  tooltips with names and magnitudes, labels for the brightest stars, a
+  tooltips with names and magnitudes, collision-free labels for the
+  brightest stars and every planet, dashed ecliptic and celestial-equator
+  guide lines, a sky tint that follows twilight, a
   table of visible planets with alt/az, RA/Dec and distance.
 - **CLI** - `python3 -m starcart chart ...`.
 
@@ -165,6 +167,7 @@ python3 -m starcart chart --lat 35.2 --lon -80.8 --size 1000 --label-mag 2.2 --n
 | `--label-mag` | 1.6 | label stars brighter than this magnitude |
 | `--title` | "Starcart sky chart" | page title |
 | `--no-figures` | off | omit constellation lines |
+| `--no-guides` | off | omit the ecliptic and celestial-equator lines |
 | `--no-refraction` | off | plot geometric altitudes instead of refracted (as-seen) ones |
 
 ### Library use

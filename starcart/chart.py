@@ -17,6 +17,8 @@ PLANET_FILL = "#ff9e3d"
 PLANET_STROKE = "#ffc98f"
 COMPASS_FILL = "#a7b6d8"
 FIGURE_STROKE = "#5c7bb5"
+ECLIPTIC_STROKE = "#c9a64a"
+EQUATOR_STROKE = "#4fa3a0"
 COMPASS_POINTS = [
     ("N", 0), ("NE", 45), ("E", 90), ("SE", 135),
     ("S", 180), ("SW", 225), ("W", 270), ("NW", 315),
@@ -104,8 +106,31 @@ def moon_glyph(x, y, r, fraction, waxing_angle_deg):
             % (x, y, waxing_angle_deg, r, MOON_DARK, MOON_LIT, lit))
 
 
+def great_circle_paths(points, project_fn):
+    """Split a closed sky curve into SVG path strings above the horizon.
+
+    ``points`` are (alt, az) pairs around the curve; runs of points with
+    altitude >= 0 become separate ``M ... L ...`` paths.
+    """
+    paths, run = [], []
+    n = len(points)
+    # Start at a point below the horizon so no run wraps the seam.
+    start = next((i for i, (alt, _az) in enumerate(points) if alt < 0.0), 0)
+    for k in range(n + 1):
+        alt, az = points[(start + k) % n]
+        if alt >= 0.0:
+            run.append(project_fn(alt, az))
+        else:
+            if len(run) > 1:
+                paths.append(run)
+            run = []
+    if len(run) > 1:
+        paths.append(run)
+    return ["M " + " L ".join("%.1f %.1f" % p for p in path) for path in paths]
+
+
 def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
-                     refraction=True):
+                     refraction=True, guides=True):
     """Render an all-sky chart as an SVG string.
 
     ``utc`` is the observation instant as a naive UTC datetime.  Catalog
@@ -173,6 +198,26 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
     # Zenith marker.
     add('<path d="M %.1f %.1f m -6 0 h 12 m -6 -6 v 12" stroke="%s" '
         'stroke-width="1.2" fill="none" opacity="0.6"/>' % (cx, cy, GRID_STROKE))
+
+    # Ecliptic and celestial equator (equator and equinox of date).
+    if guides:
+        eps = math.radians(coords.mean_obliquity_deg(jd))
+        ecl, equ = [], []
+        for k in range(180):
+            lam = math.radians(2.0 * k)
+            ra = math.degrees(math.atan2(math.sin(lam) * math.cos(eps),
+                                         math.cos(lam))) % 360.0
+            dec = math.degrees(math.asin(math.sin(eps) * math.sin(lam)))
+            ecl.append(coords.alt_az(ra, dec, lat, last))
+            equ.append(coords.alt_az(2.0 * k, 0.0, lat, last))
+        project_px = lambda alt, az: px(*projections.project(alt, az))
+        for gid, pts, colour in (("ecliptic", ecl, ECLIPTIC_STROKE),
+                                 ("equator", equ, EQUATOR_STROKE)):
+            add('<g id="%s" fill="none" stroke="%s" stroke-width="1.2" '
+                'stroke-dasharray="6 4" opacity="0.6">' % (gid, colour))
+            for d in great_circle_paths(pts, project_px):
+                add('<path d="%s"/>' % d)
+            add('</g>')
 
     # Constellation stick figures (segments with both ends above the
     # horizon only, so lines never cross the horizon circle).
@@ -310,11 +355,11 @@ def _compass(az):
 
 def render_chart_html(lat, lon, utc, size=820, label_mag=1.6,
                       title="Starcart sky chart", figures=True,
-                      refraction=True):
+                      refraction=True, guides=True):
     """Render a self-contained HTML page wrapping the chart SVG."""
     svg, info = render_chart_svg(lat, lon, utc, size=size,
                                  label_mag=label_mag, figures=figures,
-                                 refraction=refraction)
+                                 refraction=refraction, guides=guides)
     when = info["utc"].strftime("%Y-%m-%d %H:%M UTC")
     rows = "".join(
         "<tr><td>%s</td><td>%.1f&#176;</td><td>%.1f&#176; %s</td>"
@@ -375,6 +420,8 @@ def render_chart_html(lat, lon, utc, size=820, label_mag=1.6,
   <span class="swatch" style="background:#ffd75e"></span>Sun.
   <span class="swatch" style="background:#f3f0dc"></span>Moon, drawn in its phase with the lit limb toward the Sun.
   <span class="swatch" style="background:#5c7bb5;border-radius:0;height:2px"></span>Constellation figure.
+  <span class="swatch" style="background:#c9a64a;border-radius:0;height:2px"></span>Ecliptic.
+  <span class="swatch" style="background:#4fa3a0;border-radius:0;height:2px"></span>Celestial equator.
   Dashed rings mark 30&#176; and 60&#176; altitude; spokes every 30&#176; of azimuth.
   {refraction_note}
   {n_stars} stars and {n_planets} planets above the horizon.

@@ -1,3 +1,4 @@
+import math
 import contextlib
 import io
 import os
@@ -113,6 +114,40 @@ class TestChartSVG(unittest.TestCase):
         texts = [t.text for t in root.iter(SVG_NS + "text")]
         for name in ("Castor", "Pollux", "Saturn", "Moon"):
             self.assertIn(name, texts)
+
+    def test_ecliptic_and_equator_drawn(self):
+        root = ET.fromstring(self.svg)
+        groups = {g.get("id"): g for g in root.iter(SVG_NS + "g")}
+        cx = cy = 400.0
+        for gid in ("ecliptic", "equator"):
+            paths = groups[gid].findall(SVG_NS + "path")
+            self.assertGreaterEqual(len(paths), 1)
+            nums = [float(v) for p in paths
+                    for v in p.get("d").replace("M", " ").replace("L", " ").split()]
+            for x, y in zip(nums[::2], nums[1::2]):
+                self.assertLessEqual(math.hypot(x - cx, y - cy), 800 * 0.42 + 0.5)
+        # Saturn lies within ~2.5 deg of the ecliptic, so its marker is
+        # close to some ecliptic vertex (2 deg sampling).
+        sat = [c for c in root.iter(SVG_NS + "circle")
+               if c.find(SVG_NS + "title") is not None
+               and c.find(SVG_NS + "title").text == "Saturn"][0]
+        sx, sy = float(sat.get("cx")), float(sat.get("cy"))
+        ecl = [float(v) for p in groups["ecliptic"].findall(SVG_NS + "path")
+               for v in p.get("d").replace("M", " ").replace("L", " ").split()]
+        nearest = min(math.hypot(x - sx, y - sy)
+                      for x, y in zip(ecl[::2], ecl[1::2]))
+        self.assertLess(nearest, 20.0)
+        svg, info = chart.render_chart_svg(CHARLOTTE[0], CHARLOTTE[1], self.utc,
+                                           size=800, guides=False)
+        self.assertNotIn('id="ecliptic"', svg)
+
+    def test_great_circle_paths_split_at_horizon(self):
+        pts = [(10.0, 0.0), (20.0, 90.0), (-5.0, 180.0), (5.0, 270.0)]
+        paths = chart.great_circle_paths(pts, lambda a, z: (a, z))
+        self.assertEqual(len(paths), 1)
+        self.assertEqual(paths[0], "M 5.0 270.0 L 10.0 0.0 L 20.0 90.0")
+        self.assertEqual(chart.great_circle_paths([(-1, 0), (-2, 9)],
+                                                  lambda a, z: (a, z)), [])
 
     def test_deterministic(self):
         again, _ = chart.render_chart_svg(
