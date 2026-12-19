@@ -5,7 +5,8 @@ import math
 
 from . import catalog, constellations, coords, moon, planets, projections
 
-__all__ = ["render_chart_svg", "render_chart_html", "moon_glyph"]
+__all__ = ["render_chart_svg", "render_chart_html", "standalone_svg",
+           "moon_glyph"]
 
 SKY_FILL = planets.NIGHT_SKY  # darkens through twilight; see planets.twilight
 OUTSIDE_FILL = "#05070f"
@@ -346,6 +347,12 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
         "moon": moon_info,
     }
     return "".join(parts), info
+
+
+def standalone_svg(svg):
+    """Wrap chart SVG as a standalone ``.svg`` file (XML prolog, font)."""
+    body = svg.replace("<svg ", '<svg font-family="Georgia, \'Times New Roman\', serif" ', 1)
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + body + "\n"
 
 
 def _hms(ra_deg):

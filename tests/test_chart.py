@@ -235,6 +235,19 @@ class TestCLI(unittest.TestCase):
                 cli.main(["where", "Vulcan", "--lat", "0", "--lon", "0"])
         self.assertIn("unknown object", str(ctx.exception.code))
 
+    def test_svg_output_by_extension(self):
+        out = os.path.join(tempfile.mkdtemp(), "sky.svg")
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.main(["chart", "--lat", "35.2", "--lon", "-80.8", "--when",
+                      "2026-12-18 21:00", "--out", out])
+        with open(out, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertTrue(text.startswith('<?xml version="1.0"'))
+        root = ET.fromstring(text.encode("utf-8"))
+        self.assertEqual(root.tag, SVG_NS + "svg")
+        self.assertIn("Georgia", root.get("font-family"))
+        self.assertNotIn("<html", text)
+
     def test_riseset_command(self):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):

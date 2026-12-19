@@ -88,7 +88,9 @@ def build_parser():
 
     c = sub.add_parser("chart", parents=[observer],
                        help="render an all-sky chart for a time and place")
-    c.add_argument("--out", default="sky.html", help="output HTML file")
+    c.add_argument("--out", default="sky.html",
+                   help="output file: an HTML page, or a bare SVG image when "
+                        "the name ends in .svg")
     c.add_argument("--size", type=int, default=820, help="chart size in pixels")
     c.add_argument("--label-mag", type=float, default=1.6,
                    help="label stars brighter than this magnitude")
@@ -219,15 +221,19 @@ def _cmd_riseset(args):
 def _cmd_chart(args):
     utc = observation_utc(args)
     title = args.title or "Starcart sky chart"
-    html, info = chart_mod.render_chart_html(
-        args.lat, args.lon, utc, size=args.size, label_mag=args.label_mag,
-        title=title, figures=not args.no_figures,
-        refraction=not args.no_refraction, guides=not args.no_guides,
-        mag_limit=args.mag_limit,
-    )
+    options = dict(size=args.size, label_mag=args.label_mag,
+                   figures=not args.no_figures,
+                   refraction=not args.no_refraction,
+                   guides=not args.no_guides, mag_limit=args.mag_limit)
+    if args.out.lower().endswith(".svg"):
+        svg, info = chart_mod.render_chart_svg(args.lat, args.lon, utc, **options)
+        text = chart_mod.standalone_svg(svg)
+    else:
+        text, info = chart_mod.render_chart_html(args.lat, args.lon, utc,
+                                                 title=title, **options)
     try:
         with open(args.out, "w", encoding="utf-8") as fh:
-            fh.write(html)
+            fh.write(text)
     except OSError as exc:
         raise SystemExit("cannot write %s: %s" % (args.out, exc.strerror))
     print("observing %s UTC (JD %.4f, LST %.2f deg)" % (utc, info["julian_date"], info["lst_deg"]))
