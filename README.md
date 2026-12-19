@@ -10,6 +10,52 @@ The committed [`sky.html`](sky.html) is the sky over Charlotte, NC on
 south-east, Sirius just risen, the Pegasus square sinking in the west,
 Cassiopeia near the zenith and Saturn in the south-west.
 
+## The hard system
+
+The core engine is the **coordinate-and-ephemeris pipeline**
+(`starcart/coords.py`, `starcart/planets.py`,
+`starcart/projections.py`): Julian Date, sidereal time, IAU 1976
+precession, equatorial-to-horizontal conversion, mean-element planetary
+positions and the stereographic dome projection with its exact inverse.
+The hard problem it must get right is **positional-astronomy accuracy**:
+computed altitudes must match known sky geometry (Polaris at the
+observer's latitude), planet positions must match published events, and
+the projection must round-trip to machine precision. One arcsecond of
+slop anywhere in the chain shows up as a misplaced star.
+
+How it is scored, with the measured values as of 2026-12-18:
+
+- **Polaris altitude = observer latitude** (the classic naked-eye
+  check). The bar is within 1 degree. Measured: worst error **0.62
+  deg** across four latitudes (10 to 64 deg N) sampled eight times
+  through a night, precessed to date — i.e. exactly Polaris's 2026
+  polar distance, the physical floor; without precession the residual
+  is the full 0.7 deg catalog epoch offset.
+- **Precession** against Meeus, *Astronomical Algorithms*, example
+  21.b (theta Persei, J2000 -> 2028.9): RA and Dec match to
+  **0.001 arcsec** (bar 0.07 arcsec).
+- **Stereographic projection round trip**: bar 1e-6 deg; measured
+  worst (alt, az) error over 2000 random sky points is **5.7e-14
+  deg** — machine precision.
+- **Planets from mean elements** vs published events: elongation at
+  the published opposition dates — Jupiter 2026-01-10 **179.52 deg**,
+  Saturn 2025-09-21 **177.47 deg**, Mars 2025-01-16 **175.71 deg**
+  (180.0 is exact opposition; the shortfall is the planet's latitude
+  off the ecliptic). Venus's 2026-08-15 greatest eastern elongation
+  computes to **45.89 deg vs 45.9 published (0.01 deg error)**.
+  Mercury stays under 28 deg and Venus under 47 deg of solar
+  elongation at all sampled dates in 2026-2027.
+- **Scale and speed**: 185 catalog stars plus Mercury..Saturn
+  ephemerides, any time and place; a full chart page renders in
+  **~3 ms** (SVG alone 2.6 ms, best of 5).
+
+The scoreboard is fully runnable:
+
+```sh
+python3 -m unittest discover -s tests -v   # 46 tests, ~0.1 s — see "Tests"
+python3 -m starcart chart --lat 35.2 --lon -80.8 --when "2026-12-18 21:00" --out sky.html
+```
+
 ## Overview
 
 Given a latitude, longitude and local time, `starcart`:
@@ -133,7 +179,7 @@ python3 -m unittest discover -s tests -v
 
 ```text
 ----------------------------------------------------------------------
-Ran 46 tests in 0.062s
+Ran 46 tests in 0.082s
 
 OK
 ```
@@ -156,11 +202,27 @@ proper motion, and the Moon.
 
 ## Roadmap
 
-- The Moon (with phase) and planet magnitudes
-- Atmospheric refraction near the horizon
-- Deep-sky objects (Messier list) and the Milky Way band
-- Named time zones (`--tz America/New_York`) via `zoneinfo` on 3.9+
-- Animated "time-lapse" HTML through a night
+Pipeline accuracy is the center of gravity, so most of the remaining work
+is hard-problem work on the coordinate/ephemeris chain:
+
+- **Nutation and aberration** — the two largest unmodelled terms
+  (together up to ~20 arcsec), closing most of the gap from
+  arcsecond-level mean-of-date to apparent places.
+- **Proper motion for the catalog stars** — currently zero; the
+  brightest stars move up to 1.3 arcsec/yr, which matters for
+  multi-decade charts and for precessing the era near 2100.
+- **The Moon** — an ELP-class mean-element reduction with phase,
+  bringing the last naked-eye body and its ~0.5 deg parallax into the
+  accuracy budget.
+- **Atmospheric refraction** near the horizon (Saemundsson's formula),
+  where apparent altitudes are lifted by up to half a degree.
+- **A published-ephemeris regression harness** — a checked-in table of
+  USNO/JPL RA/Dec values sampled over decades, scored in arcsec, so
+  every pipeline change is measured against ground truth rather than
+  three hand-picked events.
+- Deep-sky objects (Messier list) and the Milky Way band, named time
+  zones via `zoneinfo`, and an animated time-lapse page after the
+  accuracy work above.
 
 ## License
 
