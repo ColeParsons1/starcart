@@ -131,7 +131,7 @@ extra `--title`:
 $ python3 -m starcart chart --lat 35.2 --lon -80.8 --when "2026-12-18 21:00" \
       --title "Charlotte, NC - 2026-12-18 21:00 EST" --out sky.html
 observing 2026-12-19 02:00:00 UTC (JD 2461393.5833, LST 36.89 deg)
-sun altitude: -45.3 deg
+sun altitude: -45.3 deg (night)
 84 stars, 1 planets and 55 constellation segments above the horizon
   Saturn   alt  46.7  az 224.0
   Moon     alt  59.5  az 223.5  (Waxing Gibbous, 69% lit)

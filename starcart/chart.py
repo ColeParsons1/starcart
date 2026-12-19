@@ -7,7 +7,7 @@ from . import catalog, constellations, coords, moon, planets, projections
 
 __all__ = ["render_chart_svg", "render_chart_html", "moon_glyph"]
 
-SKY_FILL = "#0c1228"
+SKY_FILL = planets.NIGHT_SKY  # darkens through twilight; see planets.twilight
 OUTSIDE_FILL = "#05070f"
 GRID_STROKE = "#46527a"
 HORIZON_STROKE = "#8fa0c8"
@@ -99,7 +99,10 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
     add('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '
         'viewBox="0 0 %d %d" role="img" aria-label="All-sky chart">' % (size, size, size, size))
     add('<rect width="%d" height="%d" fill="%s"/>' % (size, size, OUTSIDE_FILL))
-    add('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s"/>' % (cx, cy, edge, SKY_FILL))
+    sun_ra, sun_dec, _ = planets.sun_radec(jd)
+    sun_alt, sun_az = geometric(sun_ra, sun_dec)  # twilight uses true alt
+    phase, sky_fill = planets.twilight(sun_alt)
+    add('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s"/>' % (cx, cy, edge, sky_fill))
 
     # Altitude rings.
     for alt in ALT_RINGS:
@@ -189,8 +192,6 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
                  "phase": moon.phase_name(fraction, waxing),
                  "elongation": elong, "visible": m_alt >= 0.0}
 
-    sun_ra, sun_dec, _ = planets.sun_radec(jd)
-    sun_alt, sun_az = geometric(sun_ra, sun_dec)  # twilight uses true alt
     sun_seen, _ = horizontal(sun_ra, sun_dec)
     if sun_seen >= 0.0:
         x, y = px(*projections.project(sun_seen, sun_az))
@@ -230,6 +231,7 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
         "julian_date": jd,
         "lst_deg": lst,
         "sun_alt": sun_alt,
+        "twilight": phase,
         "segments_drawn": n_segments,
         "refraction": bool(refraction),
         "planets": visible_planets,
@@ -272,11 +274,13 @@ def render_chart_html(lat, lon, utc, size=820, label_mag=1.6,
         m["phase"], round(m["fraction"] * 100),
         "altitude %.1f&#176; azimuth %.1f&#176; %s" % (m["alt"], m["az"], _compass(m["az"]))
         if m["visible"] else "below the horizon")
-    sun_note = (
-        "Sun is %.1f&#176; below the horizon (night)." % -info["sun_alt"]
-        if info["sun_alt"] < 0
-        else "Sun is up; only the brightest stars show."
-    )
+    phase = info["twilight"]
+    if phase == "day":
+        sun_note = ("Sun is up (%.1f&#176;); only the brightest stars "
+                    "would show." % info["sun_alt"])
+    else:
+        sun_note = ("Sun is %.1f&#176; below the horizon (%s)."
+                    % (-info["sun_alt"], phase))
     title = html_lib.escape(title)
     html = """<!DOCTYPE html>
 <html lang="en">

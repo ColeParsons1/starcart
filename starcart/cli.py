@@ -136,7 +136,7 @@ def _cmd_chart(args):
     except OSError as exc:
         raise SystemExit("cannot write %s: %s" % (args.out, exc.strerror))
     print("observing %s UTC (JD %.4f, LST %.2f deg)" % (utc, info["julian_date"], info["lst_deg"]))
-    print("sun altitude: %+.1f deg" % info["sun_alt"])
+    print("sun altitude: %+.1f deg (%s)" % (info["sun_alt"], info["twilight"]))
     print("%d stars, %d planets and %d constellation segments above the "
           "horizon" % (info["stars_drawn"], info["planets_drawn"],
                        info["segments_drawn"]))

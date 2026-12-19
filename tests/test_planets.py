@@ -38,6 +38,28 @@ class TestSun(unittest.TestCase):
         self.assertLess(planets.sun_alt(35.2, -80.8, jd), -18.0)
 
 
+class TestTwilight(unittest.TestCase):
+    def test_limits(self):
+        cases = [(10.0, "day"), (-0.5, "day"), (-1.0, "civil twilight"),
+                 (-6.0, "civil twilight"), (-6.1, "nautical twilight"),
+                 (-12.5, "astronomical twilight"), (-18.0, "astronomical twilight"),
+                 (-18.01, "night"), (-60.0, "night")]
+        for alt, name in cases:
+            self.assertEqual(planets.twilight(alt)[0], name, alt)
+
+    def test_charlotte_evening_sequence(self):
+        # 2026-12-18 at Charlotte: sunset ~17:15 EST, dark by ~18:45.
+        seen = []
+        for minutes in range(16 * 60, 20 * 60, 15):
+            utc = datetime(2026, 12, 18, 21, 0)
+            jd = coords.julian_date(utc) + minutes / 1440.0 - 16 / 24.0
+            seen.append(planets.twilight(planets.sun_alt(35.2, -80.8, jd))[0])
+        order = ["day", "civil twilight", "nautical twilight",
+                 "astronomical twilight", "night"]
+        compact = [p for i, p in enumerate(seen) if i == 0 or seen[i - 1] != p]
+        self.assertEqual(compact, order)
+
+
 class TestFrames(unittest.TestCase):
     def test_ecliptic_pole_maps_to_j2000_obliquity_at_any_date(self):
         # J2000 ecliptic -> J2000 equatorial must not depend on the date.

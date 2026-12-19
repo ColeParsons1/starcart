@@ -27,6 +27,7 @@ class TestChartSVG(unittest.TestCase):
         self.assertGreater(self.info["stars_drawn"], 60)
         self.assertGreater(self.info["segments_drawn"], 30)
         self.assertLess(self.info["sun_alt"], -18.0)
+        self.assertEqual(self.info["twilight"], "night")
         names = [p["name"] for p in self.info["planets"]]
         self.assertIn("Saturn", names)
         self.assertEqual(self.info["planets_drawn"], len(names))
@@ -103,6 +104,17 @@ class TestChartSVG(unittest.TestCase):
 
 
 class TestChartHTML(unittest.TestCase):
+    def test_twilight_note_and_sky_tint(self):
+        # Charlotte, 17:30 EST: the Sun has just set (civil twilight).
+        page, info = chart.render_chart_html(
+            35.2, -80.8, datetime(2026, 12, 18, 22, 30))
+        self.assertEqual(info["twilight"], "civil twilight")
+        self.assertIn("(civil twilight)", page)
+        self.assertIn('fill="#2b4677"', page)
+        night, _ = chart.render_chart_html(35.2, -80.8,
+                                           datetime(2026, 12, 19, 2, 0))
+        self.assertIn("(night)", night)
+
     def test_title_is_escaped(self):
         page, _ = chart.render_chart_html(
             35.2, -80.8, datetime(2026, 12, 19, 2, 0),

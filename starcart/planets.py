@@ -19,6 +19,7 @@ __all__ = [
     "planet_radec",
     "sun_radec",
     "sun_alt",
+    "twilight",
 ]
 
 # name: (a, e, i, L, varpi, Omega) at J2000 and rates per Julian century.
@@ -156,3 +157,27 @@ def sun_alt(lat_deg, lon_deg, jd):
     ra, dec, _dist = sun_radec(jd)
     alt, _az, _ha = observe(ra, dec, lat_deg, lon_deg, jd)
     return alt
+
+
+# (lowest geometric solar altitude, name, chart sky colour)
+_TWILIGHT = (
+    (-0.833, "day", "#3d6fa8"),  # upper limb on the refracted horizon
+    (-6.0, "civil twilight", "#2b4677"),
+    (-12.0, "nautical twilight", "#1a2a4f"),
+    (-18.0, "astronomical twilight", "#121c3a"),
+)
+NIGHT_SKY = "#0c1228"
+
+
+def twilight(sun_alt_deg):
+    """Classify the sky from the Sun's geometric altitude.
+
+    Returns ``(name, sky_colour)`` where the name is ``"day"``,
+    ``"civil twilight"``, ``"nautical twilight"``, ``"astronomical
+    twilight"`` or ``"night"`` using the standard -0.833/-6/-12/-18 degree
+    limits (sunrise/sunset counts the Sun's upper limb and refraction).
+    """
+    for limit, name, colour in _TWILIGHT:
+        if sun_alt_deg >= limit:
+            return name, colour
+    return "night", NIGHT_SKY
