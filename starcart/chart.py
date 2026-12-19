@@ -38,18 +38,20 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
     """Render an all-sky chart as an SVG string.
 
     ``utc`` is the observation instant as a naive UTC datetime.  Catalog
-    (J2000) positions are precessed to the equinox of date before the
-    alt-az transform.  With ``refraction`` (the default) altitudes are
+    (J2000) positions are reduced to apparent places of date (precession,
+    nutation, annual aberration) and turned to alt-az with apparent
+    sidereal time.  With ``refraction`` (the default) altitudes are
     lifted by standard atmospheric refraction, so objects up to ~0.6 deg
     below the geometric horizon are drawn, as they are seen.  Returns ``(svg_text, info)`` where ``info`` reports
     how many stars and planets were drawn and lists the visible planets.
     """
     jd = coords.julian_date(utc)
     lst = coords.local_sidereal_time_deg(jd, lon)
+    last = (coords.gast_deg(jd) + lon) % 360.0  # apparent sidereal time
 
     def geometric(ra, dec):
-        ra_d, dec_d = coords.precess_from_j2000(ra, dec, jd)
-        return coords.alt_az(ra_d, dec_d, lat, lst)
+        ra_d, dec_d = coords.apparent_place(ra, dec, jd)
+        return coords.alt_az(ra_d, dec_d, lat, last)
 
     def horizontal(ra, dec):
         alt, az = geometric(ra, dec)

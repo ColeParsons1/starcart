@@ -34,6 +34,11 @@ How it is scored, with the measured values as of 2026-12-18:
 - **Precession** against Meeus, *Astronomical Algorithms*, example
   21.b (theta Persei, J2000 -> 2028.9): RA and Dec match to
   **0.001 arcsec** (bar 0.07 arcsec).
+- **Apparent places** against Meeus example 23.a (theta Persei,
+  2028 Nov 13): annual aberration matches to **0.001 arcsec**, and the
+  full J2000 -> apparent reduction (precession + four-term nutation +
+  aberration) lands within **0.17 arcsec in RA and 0.02 arcsec in
+  Dec**; apparent sidereal time matches Meeus example 12.a to 0.005 s.
 - **Stereographic projection round trip**: bar 1e-6 deg; measured
   worst (alt, az) error over 2000 random sky points is **5.7e-14
   deg** — machine precision.
@@ -61,8 +66,9 @@ python3 -m starcart chart --lat 35.2 --lon -80.8 --when "2026-12-18 21:00" --out
 Given a latitude, longitude and local time, `starcart`:
 
 1. converts the time to UTC, a Julian Date and local mean sidereal time;
-2. precesses every catalog position from J2000.0 to the equinox of date
-   (IAU 1976 angles);
+2. reduces every catalog position from J2000.0 to its apparent place of
+   date: IAU 1976 precession, the leading IAU 1980 nutation terms and
+   annual aberration;
 3. computes geocentric positions of Mercury, Venus, Mars, Jupiter, Saturn
    and the Sun from mean Keplerian elements;
 4. transforms everything to altitude / azimuth for the observer and
@@ -81,8 +87,9 @@ Given a latitude, longitude and local time, `starcart`:
   brightness ordering.
 - **Time and coordinates** (`starcart/coords.py`) - Julian Date from naive
   or timezone-aware datetimes, GMST / LMST, hour angle, equatorial to
-  horizontal and back, J2000 to date precession (verified against
-  Meeus example 21.b), and atmospheric refraction with pressure and
+  horizontal and back, J2000 to date precession, nutation, annual
+  aberration and apparent sidereal time (verified against Meeus examples
+  12.a, 21.b, 22.a and 23.a), and atmospheric refraction with pressure and
   temperature scaling.
 - **Stereographic projection** (`starcart/projections.py`) - conformal
   `r = tan((90 - alt) / 2)` dome projection with an exact inverse.
@@ -208,17 +215,16 @@ Positions are good to a few arcminutes for stars and a fraction of a degree
 for planets. Chart altitudes include standard atmospheric
 refraction (Saemundsson's formula, ~29 arcmin at the true horizon,
 checked against Bennett's inverse formula to 0.1 arcmin); the Sun's
-altitude reported for twilight is geometric. Not modelled: nutation,
-aberration, proper motion, and the Moon.
+altitude reported for twilight is geometric. Star and planet positions
+are apparent places (nutation to ~0.5 arcsec, aberration including the
+e-terms) placed with apparent sidereal time. Not modelled: proper
+motion, planetary light-time, and the Moon.
 
 ## Roadmap
 
 Pipeline accuracy is the center of gravity, so most of the remaining work
 is hard-problem work on the coordinate/ephemeris chain:
 
-- **Nutation and aberration** — the two largest unmodelled terms
-  (together up to ~20 arcsec), closing most of the gap from
-  arcsecond-level mean-of-date to apparent places.
 - **Proper motion for the catalog stars** — currently zero; the
   brightest stars move up to 1.3 arcsec/yr, which matters for
   multi-decade charts and for precessing the era near 2100.
