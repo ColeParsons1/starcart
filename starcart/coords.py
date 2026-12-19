@@ -22,6 +22,8 @@ __all__ = [
     "observe",
     "ra_from_ha",
     "precess_from_j2000",
+    "refraction_deg",
+    "apparent_altitude",
 ]
 
 
@@ -176,3 +178,30 @@ def observe(ra_deg, dec_deg, lat_deg, lon_deg, jd):
     ha = hour_angle_deg(ra_deg, lst)
     return alt, az, ha
 
+
+
+def refraction_deg(true_alt_deg, pressure_mbar=1010.0, temp_c=10.0):
+    """Atmospheric refraction (degrees) for a geometric (airless) altitude.
+
+    Saemundsson's formula (Sky & Telescope, 1986), scaled for pressure and
+    temperature as in Meeus, *Astronomical Algorithms*, ch. 16:
+
+        R = 1.02' / tan(h + 10.3 / (h + 5.11))
+
+    It lifts an object on the true horizon by about 29 arcmin and one at
+    45 degrees by about 1 arcmin.  Below -1.5 degrees (well under the
+    apparent horizon) the formula is meaningless and 0 is returned.
+    """
+    h = true_alt_deg
+    if h < -1.5:
+        return 0.0
+    r_arcmin = 1.02 / math.tan(math.radians(h + 10.3 / (h + 5.11)))
+    if h > 89.9:
+        r_arcmin = max(r_arcmin, 0.0)
+    r_arcmin *= (pressure_mbar / 1010.0) * (283.0 / (273.0 + temp_c))
+    return r_arcmin / 60.0
+
+
+def apparent_altitude(true_alt_deg, pressure_mbar=1010.0, temp_c=10.0):
+    """Altitude as seen through the atmosphere (geometric + refraction)."""
+    return true_alt_deg + refraction_deg(true_alt_deg, pressure_mbar, temp_c)

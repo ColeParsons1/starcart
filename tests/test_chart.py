@@ -63,6 +63,20 @@ class TestChartSVG(unittest.TestCase):
             self.assertIn(star, titles)
         self.assertNotIn("Antares (mag 1.09)", titles)
 
+    def test_refraction_lifts_stars_near_the_horizon(self):
+        _, geo = chart.render_chart_svg(CHARLOTTE[0], CHARLOTTE[1], self.utc,
+                                        size=800, refraction=False)
+        self.assertTrue(self.info["refraction"])
+        self.assertFalse(geo["refraction"])
+        self.assertGreaterEqual(self.info["stars_drawn"], geo["stars_drawn"])
+        by_name = {p["name"]: p for p in geo["planets"]}
+        for p in self.info["planets"]:
+            lift = p["alt"] - by_name[p["name"]]["alt"]
+            self.assertGreater(lift, 0.0)
+            self.assertLess(lift, 0.6)
+        # The Sun's altitude (used for twilight) stays geometric.
+        self.assertEqual(self.info["sun_alt"], geo["sun_alt"])
+
     def test_deterministic(self):
         again, _ = chart.render_chart_svg(
             CHARLOTTE[0], CHARLOTTE[1], self.utc, size=800)

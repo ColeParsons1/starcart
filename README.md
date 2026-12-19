@@ -65,7 +65,8 @@ Given a latitude, longitude and local time, `starcart`:
    (IAU 1976 angles);
 3. computes geocentric positions of Mercury, Venus, Mars, Jupiter, Saturn
    and the Sun from mean Keplerian elements;
-4. transforms everything to altitude / azimuth for the observer;
+4. transforms everything to altitude / azimuth for the observer and
+   adds atmospheric refraction;
 5. projects the visible hemisphere stereographically (zenith at the centre,
    horizon as the rim, north up, east on the left as seen looking up); and
 6. writes an SVG chart with magnitude-scaled stars, constellation stick
@@ -80,8 +81,9 @@ Given a latitude, longitude and local time, `starcart`:
   brightness ordering.
 - **Time and coordinates** (`starcart/coords.py`) - Julian Date from naive
   or timezone-aware datetimes, GMST / LMST, hour angle, equatorial to
-  horizontal and back, and J2000 to date precession (verified against
-  Meeus example 21.b).
+  horizontal and back, J2000 to date precession (verified against
+  Meeus example 21.b), and atmospheric refraction with pressure and
+  temperature scaling.
 - **Stereographic projection** (`starcart/projections.py`) - conformal
   `r = tan((90 - alt) / 2)` dome projection with an exact inverse.
 - **Planets** (`starcart/planets.py`) - JPL mean orbital elements with
@@ -118,7 +120,7 @@ $ python3 -m starcart chart --lat 35.2 --lon -80.8 --when "2026-12-18 21:00" \
 observing 2026-12-19 02:00:00 UTC (JD 2461393.5833, LST 36.89 deg)
 sun altitude: -45.3 deg
 84 stars, 1 planets and 55 constellation segments above the horizon
-  Saturn   alt  46.6  az 224.0
+  Saturn   alt  46.7  az 224.0
 wrote sky.html
 ```
 
@@ -149,6 +151,7 @@ python3 -m starcart chart --lat 35.2 --lon -80.8 --size 1000 --label-mag 2.2 --n
 | `--label-mag` | 1.6 | label stars brighter than this magnitude |
 | `--title` | "Starcart sky chart" | page title |
 | `--no-figures` | off | omit constellation lines |
+| `--no-refraction` | off | plot geometric altitudes instead of refracted (as-seen) ones |
 
 ### Library use
 
@@ -202,8 +205,11 @@ determinism, and the CLI's EST to UTC conversion.
 ## Accuracy notes
 
 Positions are good to a few arcminutes for stars and a fraction of a degree
-for planets. Not modelled: nutation, aberration, atmospheric refraction,
-proper motion, and the Moon.
+for planets. Chart altitudes include standard atmospheric
+refraction (Saemundsson's formula, ~29 arcmin at the true horizon,
+checked against Bennett's inverse formula to 0.1 arcmin); the Sun's
+altitude reported for twilight is geometric. Not modelled: nutation,
+aberration, proper motion, and the Moon.
 
 ## Roadmap
 
@@ -219,8 +225,6 @@ is hard-problem work on the coordinate/ephemeris chain:
 - **The Moon** — an ELP-class mean-element reduction with phase,
   bringing the last naked-eye body and its ~0.5 deg parallax into the
   accuracy budget.
-- **Atmospheric refraction** near the horizon (Saemundsson's formula),
-  where apparent altitudes are lifted by up to half a degree.
 - **A published-ephemeris regression harness** — a checked-in table of
   USNO/JPL RA/Dec values sampled over decades, scored in arcsec, so
   every pipeline change is measured against ground truth rather than

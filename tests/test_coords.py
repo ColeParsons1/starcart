@@ -130,5 +130,39 @@ class TestRoundTrip(unittest.TestCase):
         )
 
 
+class TestRefraction(unittest.TestCase):
+    @staticmethod
+    def bennett_arcmin(apparent_alt):
+        # Bennett (1982): refraction from the *apparent* altitude.
+        h0 = apparent_alt
+        return 1.0 / math.tan(math.radians(h0 + 7.31 / (h0 + 4.4)))
+
+    def test_agrees_with_bennett_inverse(self):
+        # Meeus ch. 16: the two formulas are consistent to ~4 arcsec.
+        for h in (-0.5, 0.0, 1.0, 5.0, 15.0, 30.0, 45.0, 70.0, 85.0):
+            with self.subTest(h=h):
+                r = coords.refraction_deg(h) * 60.0
+                self.assertAlmostEqual(r, self.bennett_arcmin(h + r / 60.0),
+                                       delta=0.1)
+
+    def test_classic_values(self):
+        # ~34' at the apparent horizon (so the true horizon object is
+        # raised to about 0.57 deg), ~1' at 45 deg, ~0 at the zenith.
+        self.assertAlmostEqual(coords.apparent_altitude(-0.57), 0.0, delta=0.02)
+        self.assertAlmostEqual(coords.refraction_deg(45.0) * 60.0, 1.0,
+                               delta=0.05)
+        self.assertLess(abs(coords.refraction_deg(90.0)) * 3600.0, 0.5)
+        self.assertEqual(coords.refraction_deg(-10.0), 0.0)
+
+    def test_monotonic_and_weather_scaling(self):
+        alts = [x / 4.0 for x in range(-6, 360)]
+        r = [coords.refraction_deg(a) for a in alts]
+        self.assertTrue(all(a >= b for a, b in zip(r, r[1:])))
+        base = coords.refraction_deg(10.0)
+        self.assertAlmostEqual(coords.refraction_deg(10.0, pressure_mbar=505.0),
+                               base / 2.0, places=12)
+        self.assertLess(coords.refraction_deg(10.0, temp_c=35.0), base)
+
+
 if __name__ == "__main__":
     unittest.main()
