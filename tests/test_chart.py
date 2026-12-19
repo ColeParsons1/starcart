@@ -220,6 +220,17 @@ class TestCLI(unittest.TestCase):
                 cli.main(["where", "Vulcan", "--lat", "0", "--lon", "0"])
         self.assertIn("unknown object", str(ctx.exception.code))
 
+    def test_riseset_command(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cli.main(["riseset", "Sun", "Polaris", "--lat", "35.2", "--lon",
+                      "-80.8", "--when", "2026-12-18", "--tz",
+                      "America/New_York"])
+        lines = buf.getvalue().splitlines()
+        self.assertIn("UTC-5.0 h", lines[0])
+        self.assertRegex(lines[1], r"Sun +rise 07:2\d .*transit 12:\d\d .*set 17:1\d")
+        self.assertIn("always above the horizon", lines[2])
+
     def test_named_time_zone_follows_daylight_saving(self):
         winter = cli.local_to_utc(datetime(2026, 12, 18, 21, 0),
                                   tz_name="America/New_York")

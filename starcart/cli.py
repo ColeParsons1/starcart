@@ -10,7 +10,7 @@ except ImportError:  # pragma: no cover - Python < 3.9
     ZoneInfo = None
 
 from . import chart as chart_mod
-from . import coords, sky
+from . import coords, riseset, sky
 
 __all__ = ["main"]
 
@@ -102,6 +102,11 @@ def build_parser():
                        help="print where a star, planet, the Sun or the Moon is")
     w.add_argument("objects", nargs="+", metavar="NAME",
                    help="catalog star, planet, Sun or Moon (case-insensitive)")
+
+    r = sub.add_parser("riseset", parents=[observer],
+                       help="rise, transit and set times over one local day")
+    r.add_argument("objects", nargs="+", metavar="NAME",
+                   help="catalog star, planet, Sun or Moon (case-insensitive)")
     return parser
 
 
@@ -171,6 +176,43 @@ def _cmd_where(args):
                  extra, "" if p["alt"] >= 0.0 else "  (below horizon)"))
 
 
+def _cmd_riseset(args):
+    """Events from local midnight of --when's date for 24 hours."""
+    if args.when is not None:
+        local = parse_when(args.when)
+        if local is None:
+            raise SystemExit(
+                "could not parse --when %r; use e.g. \"2026-12-18\"" % args.when)
+    else:
+        now = datetime.utcnow()
+        # local = utc + offset, and local_to_utc(x) = x - offset.
+        local = now - (local_to_utc(now, args.tz_hours, args.tz) - now)
+    midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    try:
+        start = local_to_utc(midnight, args.tz_hours, args.tz)
+    except ValueError as exc:
+        raise SystemExit("--tz: %s" % exc)
+    offset = midnight - start  # local = utc + offset (fixed for the day)
+    print("%s local day from %.4f, %.4f (times are local, UTC%+.1f h)"
+          % (midnight.date(), args.lat, args.lon, offset.total_seconds() / 3600.0))
+    for name in args.objects:
+        try:
+            canon, evs, status = riseset.describe(name, args.lat, args.lon, start)
+        except KeyError as exc:
+            raise SystemExit(exc.args[0])
+        parts = []
+        for e in evs:
+            t = (e["utc"] + offset).strftime("%H:%M")
+            if e["event"] == "transit":
+                parts.append("transit %s (alt %.1f)" % (t, e["alt"]))
+            else:
+                parts.append("%s %s (az %.0f %s)" % (e["event"], t, e["az"],
+                                                    _compass(e["az"])))
+        if status:
+            parts.append(status)
+        print("  %-12s %s" % (canon, "   ".join(parts)))
+
+
 def _cmd_chart(args):
     utc = observation_utc(args)
     title = args.title or "Starcart sky chart"
@@ -206,6 +248,8 @@ def main(argv=None):
         _cmd_chart(args)
     elif args.command == "where":
         _cmd_where(args)
+    elif args.command == "riseset":
+        _cmd_riseset(args)
 
 
 if __name__ == "__main__":

@@ -186,6 +186,22 @@ observing 2026-12-19 02:00:00 UTC from 35.2000, -80.8000
   Polaris      alt +35.83  az   0.14 N   RA 03h08.8m  Dec +89°22.9'  mag 1.98
 ```
 
+`riseset` lists rise, transit and set times (local) over one local day,
+using the almanac standard altitudes (-0.57 deg for stars and planets,
+-0.83 deg for the Sun and Moon), and flags circumpolar and never-rising
+objects:
+
+```text
+$ python3 -m starcart riseset Sun Moon Saturn Sirius Polaris Acrux --lat 35.2 --lon -80.8 --when 2026-12-18 --tz America/New_York
+2026-12-18 local day from 35.2000, -80.8000 (times are local, UTC-5.0 h)
+  Sun          rise 07:26 (az 118 SE)   transit 12:19 (alt 31.4)   set 17:13 (az 242 SW)
+  Moon         set 01:19 (az 278 W)   rise 12:55 (az 78 E)   transit 19:34 (alt 65.7)
+  Saturn       set 01:14 (az 271 W)   rise 13:02 (az 89 E)   transit 19:06 (alt 55.7)
+  Sirius       transit 01:22 (alt 38.1)   set 06:35 (az 250 W)   rise 20:05 (az 110 E)
+  Polaris      transit 21:41 (alt 35.8)   always above the horizon
+  Acrux        transit 07:02 (alt -8.4)   never rises
+```
+
 RA/Dec here are apparent (equator and equinox of date), so they differ
 from the J2000 catalog values by precession, nutation and aberration.
 
