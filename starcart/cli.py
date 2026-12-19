@@ -162,12 +162,15 @@ def _cmd_where(args):
     print("observing %s UTC from %.4f, %.4f%s"
           % (utc, args.lat, args.lon,
              "" if not args.no_refraction else " (geometric altitudes)"))
+    found = []
     for name in args.objects:
         try:
-            p = sky.locate(name, args.lat, args.lon, jd,
-                           refraction=not args.no_refraction)
+            found.append(sky.locate(name, args.lat, args.lon, jd,
+                                    refraction=not args.no_refraction))
         except KeyError as exc:
             raise SystemExit(exc.args[0])
+    width = max(12, max(len(p["name"]) for p in found))
+    for p in found:
         ra_h = p["ra"] / 15.0
         dec = abs(p["dec"])
         extra = ""
@@ -177,8 +180,8 @@ def _cmd_where(args):
             extra = "  %.0f km" % p["dist"]
         elif "dist" in p:
             extra = "  %.3f AU" % p["dist"]
-        print("  %-12s alt %+6.2f  az %6.2f %-2s  RA %02dh%04.1fm  Dec %s%02d\u00b0%04.1f'%s%s"
-              % (p["name"], p["alt"], p["az"], _compass(p["az"]),
+        print("  %-*s alt %+6.2f  az %6.2f %-2s  RA %02dh%04.1fm  Dec %s%02d\u00b0%04.1f'%s%s"
+              % (width, p["name"], p["alt"], p["az"], _compass(p["az"]),
                  int(ra_h), (ra_h % 1.0) * 60.0,
                  "-" if p["dec"] < 0 else "+", int(dec), (dec % 1.0) * 60.0,
                  extra, "" if p["alt"] >= 0.0 else "  (below horizon)"))
@@ -203,11 +206,14 @@ def _cmd_riseset(args):
     offset = midnight - start  # local = utc + offset (fixed for the day)
     print("%s local day from %.4f, %.4f (times are local, UTC%+.1f h)"
           % (midnight.date(), args.lat, args.lon, offset.total_seconds() / 3600.0))
+    rows = []
     for name in args.objects:
         try:
-            canon, evs, status = riseset.describe(name, args.lat, args.lon, start)
+            rows.append(riseset.describe(name, args.lat, args.lon, start))
         except KeyError as exc:
             raise SystemExit(exc.args[0])
+    width = max(12, max(len(row[0]) for row in rows))
+    for canon, evs, status in rows:
         parts = []
         for e in evs:
             t = (e["utc"] + offset).strftime("%H:%M")
@@ -218,7 +224,7 @@ def _cmd_riseset(args):
                                                     _compass(e["az"])))
         if status:
             parts.append(status)
-        print("  %-12s %s" % (canon, "   ".join(parts)))
+        print("  %-*s %s" % (width, canon, "   ".join(parts)))
 
 
 def _cmd_chart(args):
