@@ -91,6 +91,9 @@ def build_parser():
     c.add_argument("--out", default="sky.html",
                    help="output file: an HTML page, or a bare SVG image when "
                         "the name ends in .svg")
+    c.add_argument("--json", default=None, metavar="FILE",
+                   help="also write the visible stars, planets and Moon with "
+                        "their alt/az as JSON")
     c.add_argument("--size", type=int, default=820, help="chart size in pixels")
     c.add_argument("--label-mag", type=float, default=1.6,
                    help="label stars brighter than this magnitude")
@@ -236,6 +239,12 @@ def _cmd_chart(args):
             fh.write(text)
     except OSError as exc:
         raise SystemExit("cannot write %s: %s" % (args.out, exc.strerror))
+    if args.json:
+        try:
+            with open(args.json, "w", encoding="utf-8") as fh:
+                fh.write(chart_mod.chart_json(args.lat, args.lon, info))
+        except OSError as exc:
+            raise SystemExit("cannot write %s: %s" % (args.json, exc.strerror))
     print("observing %s UTC (JD %.4f, LST %.2f deg)" % (utc, info["julian_date"], info["lst_deg"]))
     print("sun altitude: %+.1f deg (%s)" % (info["sun_alt"], info["twilight"]))
     print("%d stars, %d planets and %d constellation segments above the "
@@ -248,6 +257,8 @@ def _cmd_chart(args):
           % ("Moon", m["alt"], m["az"], m["phase"], round(m["fraction"] * 100),
              "" if m["visible"] else " below horizon"))
     print("wrote %s" % args.out)
+    if args.json:
+        print("wrote %s" % args.json)
 
 
 def main(argv=None):

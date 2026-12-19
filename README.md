@@ -155,6 +155,9 @@ python3 -m starcart chart --lat 35.2 --lon -80.8 --when "2026-07-04 21:30" --tz 
 # Just the image, for slides or printing (any name ending in .svg)
 python3 -m starcart chart --lat 35.2 --lon -80.8 --when "2026-12-18 21:00" --out out/sky.svg
 
+# Page plus a JSON list of everything above the horizon, for other tools
+python3 -m starcart chart --lat 35.2 --lon -80.8 --when "2026-12-18 21:00" --out out/sky.html --json out/sky.json
+
 # What a light-polluted city sky shows: only stars to magnitude 2
 # (prints "23 stars, 1 planets and 6 constellation segments above the horizon")
 python3 -m starcart chart --lat 35.2 --lon -80.8 --when "2026-12-18 21:00" --mag-limit 2.0 --out out/city.html
@@ -170,6 +173,7 @@ python3 -m starcart chart --lat 35.2 --lon -80.8 --size 1000 --label-mag 2.2 --n
 | `--tz` | none | IANA zone for `--when` (e.g. `America/New_York`), DST-aware; overrides `--tz-hours` |
 | `--tz-hours` | -5 | fixed offset of `--when` from UTC |
 | `--out` | `sky.html` | output file; a name ending in `.svg` writes a bare SVG image instead of a page |
+| `--json FILE` | none | also write visible stars, planets and the Moon (alt/az, phase, distances) as JSON |
 | `--size` | 820 | chart size in pixels |
 | `--label-mag` | 1.6 | label stars brighter than this magnitude |
 | `--mag-limit` | none | hide stars fainter than this magnitude (and figure lines touching them) |

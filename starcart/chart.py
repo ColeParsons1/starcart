@@ -5,7 +5,7 @@ import math
 
 from . import catalog, constellations, coords, moon, planets, projections
 
-__all__ = ["render_chart_svg", "render_chart_html", "standalone_svg",
+__all__ = ["render_chart_svg", "render_chart_html", "standalone_svg", "chart_json",
            "moon_glyph"]
 
 SKY_FILL = planets.NIGHT_SKY  # darkens through twilight; see planets.twilight
@@ -245,6 +245,7 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
 
     # Stars.  Labels are collected and placed last, by priority.
     drawn = 0
+    visible_stars = []
     star_labels = []
     body_labels = []
     for star in catalog.STARS:
@@ -261,6 +262,8 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
         if star.mag <= label_mag:
             star_labels.append((star.mag, (x, y, r + 2.5, star.name, 12,
                                            ' fill="%s"' % STAR_LABEL_FILL)))
+        visible_stars.append({"name": star.name, "mag": star.mag,
+                              "alt": alt, "az": az})
         drawn += 1
 
     # Planets (and the Sun when it is up).
@@ -344,9 +347,42 @@ def render_chart_svg(lat, lon, utc, size=820, label_mag=1.6, figures=True,
         "label_boxes": label_boxes,
         "refraction": bool(refraction),
         "planets": visible_planets,
+        "stars": visible_stars,
         "moon": moon_info,
     }
     return "".join(parts), info
+
+
+def chart_json(lat, lon, info):
+    """Machine-readable summary of a rendered chart (a JSON string).
+
+    Lists every star, planet and the Moon drawn above the horizon with its
+    altitude and azimuth (degrees, rounded to 0.01), plus the observing
+    instant and the Sun's altitude and twilight phase.
+    """
+    import json
+
+    def r2(v):
+        return round(v, 2)
+
+    m = info["moon"]
+    doc = {
+        "observer": {"lat": lat, "lon": lon},
+        "utc": info["utc"].strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "julian_date": round(info["julian_date"], 6),
+        "sun": {"alt": r2(info["sun_alt"]), "twilight": info["twilight"]},
+        "refraction": info["refraction"],
+        "moon": {"alt": r2(m["alt"]), "az": r2(m["az"]),
+                 "visible": m["visible"], "phase": m["phase"],
+                 "illuminated": round(m["fraction"], 3),
+                 "distance_km": round(m["dist_km"])},
+        "planets": [{"name": p["name"], "alt": r2(p["alt"]), "az": r2(p["az"]),
+                     "distance_au": round(p["dist_au"], 4)}
+                    for p in info["planets"]],
+        "stars": [{"name": s["name"], "mag": s["mag"], "alt": r2(s["alt"]),
+                   "az": r2(s["az"])} for s in info["stars"]],
+    }
+    return json.dumps(doc, indent=1, ensure_ascii=False) + "\n"
 
 
 def standalone_svg(svg):

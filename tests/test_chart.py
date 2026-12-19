@@ -248,6 +248,25 @@ class TestCLI(unittest.TestCase):
         self.assertIn("Georgia", root.get("font-family"))
         self.assertNotIn("<html", text)
 
+    def test_json_export(self):
+        import json
+        d = tempfile.mkdtemp()
+        out, js = os.path.join(d, "sky.html"), os.path.join(d, "sky.json")
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.main(["chart", "--lat", "35.2", "--lon", "-80.8", "--when",
+                      "2026-12-18 21:00", "--out", out, "--json", js])
+        with open(js, encoding="utf-8") as fh:
+            doc = json.load(fh)
+        self.assertEqual(doc["utc"], "2026-12-19T02:00:00Z")
+        self.assertEqual(doc["sun"]["twilight"], "night")
+        self.assertEqual([p["name"] for p in doc["planets"]], ["Saturn"])
+        self.assertEqual(doc["moon"]["phase"], "Waxing Gibbous")
+        names = {s["name"]: s for s in doc["stars"]}
+        self.assertIn("Polaris", names)
+        self.assertAlmostEqual(names["Polaris"]["alt"], 35.2, delta=0.7)
+        self.assertTrue(all(s["alt"] >= 0.3 for s in doc["stars"]))
+        self.assertEqual(len(doc["stars"]), 84)
+
     def test_riseset_command(self):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
