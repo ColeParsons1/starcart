@@ -182,6 +182,21 @@ python3 -m starcart chart --lat 35.2 --lon -80.8 --size 1000 --label-mag 2.2 --n
 | `--no-guides` | off | omit the ecliptic and celestial-equator lines |
 | `--no-refraction` | off | plot geometric altitudes instead of refracted (as-seen) ones |
 
+### Time-lapse
+
+`animate` renders a run of charts and wraps them in one page with
+play/pause, step buttons, a time slider and arrow-key/space shortcuts:
+
+```text
+$ python3 -m starcart animate --lat 35.2 --lon -80.8 --when "2026-12-18 17:00" --frames 28 --step 30 --out out/night.html
+28 frames from 2026-12-18 22:00:00 UTC, 30 min apart; sun +1.6 -> -11.4 deg
+wrote out/night.html (544 KB)
+```
+
+Serve the repo (`python3 -m http.server 8000`) and open
+<http://localhost:8000/out/night.html> to watch the sky turn from sunset
+to pre-dawn, with Mars and Jupiter rising in the east around 23:00.
+
 ### Where is it?
 
 `where` prints the apparent position of any catalog star, planet, the Sun
@@ -293,8 +308,8 @@ is hard-problem work on the coordinate/ephemeris chain:
   USNO/JPL RA/Dec values sampled over decades, scored in arcsec, so
   every pipeline change is measured against ground truth rather than
   three hand-picked events.
-- Deep-sky objects (Messier list) and the Milky Way band, and an
-  animated time-lapse page after the accuracy work above.
+- Deep-sky objects (Messier list) and the Milky Way band, once a
+  verifiable source for their positions is checked in.
 
 ## License
 

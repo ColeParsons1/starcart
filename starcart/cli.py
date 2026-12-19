@@ -10,7 +10,7 @@ except ImportError:  # pragma: no cover - Python < 3.9
     ZoneInfo = None
 
 from . import chart as chart_mod
-from . import coords, riseset, sky
+from . import coords, riseset, sky, timelapse
 
 __all__ = ["main"]
 
@@ -111,6 +111,17 @@ def build_parser():
     w.add_argument("objects", nargs="+", metavar="NAME",
                    help="catalog star, planet, Sun or Moon (case-insensitive)")
 
+    a = sub.add_parser("animate", parents=[observer],
+                       help="time-lapse page of charts stepping through time")
+    a.add_argument("--frames", type=int, default=24, help="number of charts (2-200)")
+    a.add_argument("--step", type=float, default=30.0,
+                   help="minutes between frames")
+    a.add_argument("--size", type=int, default=640, help="chart size in pixels")
+    a.add_argument("--label-mag", type=float, default=1.6,
+                   help="label stars brighter than this magnitude")
+    a.add_argument("--title", default=None, help="HTML page title")
+    a.add_argument("--out", default="timelapse.html", help="output HTML file")
+
     r = sub.add_parser("riseset", parents=[observer],
                        help="rise, transit and set times over one local day")
     r.add_argument("objects", nargs="+", metavar="NAME",
@@ -185,6 +196,28 @@ def _cmd_where(args):
                  int(ra_h), (ra_h % 1.0) * 60.0,
                  "-" if p["dec"] < 0 else "+", int(dec), (dec % 1.0) * 60.0,
                  extra, "" if p["alt"] >= 0.0 else "  (below horizon)"))
+
+
+def _cmd_animate(args):
+    utc = observation_utc(args)
+    if not 2 <= args.frames <= 200:
+        raise SystemExit("--frames must be between 2 and 200")
+    if not args.step > 0:
+        raise SystemExit("--step must be positive")
+    local = parse_when(args.when) if args.when else None
+    offset = (local - utc).total_seconds() / 3600.0 if local else 0.0
+    page, infos = timelapse.render_timelapse_html(
+        args.lat, args.lon, utc, frames=args.frames, step_minutes=args.step,
+        size=args.size, tz_offset_hours=offset, title=args.title,
+        label_mag=args.label_mag, refraction=not args.no_refraction)
+    try:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write(page)
+    except OSError as exc:
+        raise SystemExit("cannot write %s: %s" % (args.out, exc.strerror))
+    print("%d frames from %s UTC, %g min apart; sun %+.1f -> %+.1f deg"
+          % (len(infos), utc, args.step, infos[0]["sun_alt"], infos[-1]["sun_alt"]))
+    print("wrote %s (%d KB)" % (args.out, len(page.encode("utf-8")) // 1024))
 
 
 def _cmd_riseset(args):
@@ -275,6 +308,8 @@ def main(argv=None):
         _cmd_chart(args)
     elif args.command == "where":
         _cmd_where(args)
+    elif args.command == "animate":
+        _cmd_animate(args)
     elif args.command == "riseset":
         _cmd_riseset(args)
 
