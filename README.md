@@ -107,8 +107,9 @@ Given a latitude, longitude and local time, `starcart`:
 python3 -m starcart chart --lat 35.2 --lon -80.8 --when "2026-12-18 21:00" --out sky.html
 ```
 
-`--when` is local time; `--tz-hours` gives its offset from UTC and defaults
-to `-5` (US Eastern standard time). The committed sample was made with an
+`--when` is local time. `--tz` names an IANA time zone (daylight saving
+time is applied for the date); otherwise `--tz-hours` gives a fixed offset
+from UTC, defaulting to `-5` (US Eastern standard time). The committed sample was made with an
 extra `--title`:
 
 ```text
@@ -130,6 +131,9 @@ python3 -m starcart chart --lat 51.48 --lon 0.0 --when "2027-01-01 00:00" --tz-h
 # Sydney (UTC+11 in summer), southern sky with Crux and the Pointers
 python3 -m starcart chart --lat -33.87 --lon 151.21 --when "2026-12-18 23:00" --tz-hours 11 --out out/sydney.html
 
+# Independence Day fireworks sky, with US Eastern daylight time applied
+python3 -m starcart chart --lat 35.2 --lon -80.8 --when "2026-07-04 21:30" --tz America/New_York --out out/july4.html
+
 # Right now, bigger chart, more labels, no stick figures
 python3 -m starcart chart --lat 35.2 --lon -80.8 --size 1000 --label-mag 2.2 --no-figures --out out/now.html
 ```
@@ -138,7 +142,8 @@ python3 -m starcart chart --lat 35.2 --lon -80.8 --size 1000 --label-mag 2.2 --n
 | --- | --- | --- |
 | `--lat`, `--lon` | required | observer position, degrees (north / east positive) |
 | `--when` | now | local date and time, `YYYY-MM-DD HH:MM` (also `T` separator, seconds, or date only) |
-| `--tz-hours` | -5 | offset of `--when` from UTC |
+| `--tz` | none | IANA zone for `--when` (e.g. `America/New_York`), DST-aware; overrides `--tz-hours` |
+| `--tz-hours` | -5 | fixed offset of `--when` from UTC |
 | `--out` | `sky.html` | output HTML file |
 | `--size` | 820 | chart size in pixels |
 | `--label-mag` | 1.6 | label stars brighter than this magnitude |
@@ -220,9 +225,8 @@ is hard-problem work on the coordinate/ephemeris chain:
   USNO/JPL RA/Dec values sampled over decades, scored in arcsec, so
   every pipeline change is measured against ground truth rather than
   three hand-picked events.
-- Deep-sky objects (Messier list) and the Milky Way band, named time
-  zones via `zoneinfo`, and an animated time-lapse page after the
-  accuracy work above.
+- Deep-sky objects (Messier list) and the Milky Way band, and an
+  animated time-lapse page after the accuracy work above.
 
 ## License
 

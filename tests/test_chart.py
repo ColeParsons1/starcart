@@ -107,6 +107,31 @@ class TestCLI(unittest.TestCase):
                 cli.main(["chart", "--lat", "0", "--lon", "0",
                           "--when", "garbage", "--out", os.devnull])
 
+    def test_named_time_zone_follows_daylight_saving(self):
+        winter = cli.local_to_utc(datetime(2026, 12, 18, 21, 0),
+                                  tz_name="America/New_York")
+        summer = cli.local_to_utc(datetime(2026, 7, 4, 21, 0),
+                                  tz_name="America/New_York")
+        self.assertEqual(winter, datetime(2026, 12, 19, 2, 0))
+        self.assertEqual(summer, datetime(2026, 7, 5, 1, 0))
+        self.assertEqual(cli.local_to_utc(datetime(2026, 12, 18, 23, 0),
+                                          tz_name="Australia/Sydney"),
+                         datetime(2026, 12, 18, 12, 0))
+        # Fixed offsets still work, and -5 is the default.
+        self.assertEqual(cli.local_to_utc(datetime(2026, 1, 1, 0, 0)),
+                         datetime(2026, 1, 1, 5, 0))
+        self.assertEqual(cli.local_to_utc(datetime(2026, 1, 1, 0, 0), 5.5),
+                         datetime(2025, 12, 31, 18, 30))
+
+    def test_unknown_time_zone_rejected(self):
+        with self.assertRaises(ValueError):
+            cli.local_to_utc(datetime(2026, 1, 1), tz_name="Mars/Olympus")
+        with self.assertRaises(SystemExit) as ctx:
+            cli.main(["chart", "--lat", "0", "--lon", "0", "--when",
+                      "2026-01-01 00:00", "--tz", "Mars/Olympus",
+                      "--out", os.devnull])
+        self.assertIn("unknown time zone", str(ctx.exception.code))
+
     def test_out_of_range_options_rejected(self):
         bad = [["--lat", "120", "--lon", "0"],
                ["--lat", "35", "--lon", "-200"],

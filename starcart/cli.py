@@ -2,7 +2,12 @@
 
 import argparse
 import math
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+
+try:
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+except ImportError:  # pragma: no cover - Python < 3.9
+    ZoneInfo = None
 
 from . import chart as chart_mod
 
@@ -27,6 +32,31 @@ def parse_when(text):
     return None
 
 
+DEFAULT_TZ_HOURS = -5.0
+
+
+def local_to_utc(local, tz_hours=None, tz_name=None):
+    """Convert a naive local datetime to naive UTC.
+
+    ``tz_name`` is an IANA zone such as ``America/New_York`` and follows
+    daylight-saving rules for that date; otherwise ``tz_hours`` is a fixed
+    offset from UTC (default -5, US Eastern standard time).  Raises
+    ``ValueError`` for an unknown zone name.
+    """
+    if tz_name:
+        if ZoneInfo is None:
+            raise ValueError("named time zones need Python 3.9+ (zoneinfo)")
+        try:
+            zone = ZoneInfo(tz_name)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValueError("unknown time zone %r" % tz_name)
+        aware = local.replace(tzinfo=zone)
+        return aware.astimezone(timezone.utc).replace(tzinfo=None)
+    if tz_hours is None:
+        tz_hours = DEFAULT_TZ_HOURS
+    return local - timedelta(hours=tz_hours)
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="starcart",
@@ -42,7 +72,11 @@ def build_parser():
     c.add_argument("--when", default=None,
                    help="local date and time, e.g. \"2026-12-18 21:00\" "
                         "(defaults to the current instant)")
-    c.add_argument("--tz-hours", type=float, default=-5.0,
+    c.add_argument("--tz", default=None, metavar="ZONE",
+                   help="IANA time zone for --when, e.g. America/New_York or "
+                        "Europe/London; applies daylight saving time for the "
+                        "date. Overrides --tz-hours.")
+    c.add_argument("--tz-hours", type=float, default=None,
                    help="offset of --when from UTC in hours; the default of -5 "
                         "is US Eastern standard time (e.g. Charlotte NC in "
                         "December). Use 0 for UTC, -8 for US Pacific, +1 for "
@@ -60,13 +94,14 @@ def build_parser():
 def validate_chart_args(parser, args):
     """Reject observer and rendering options that would give a bogus chart."""
     for name in ("lat", "lon", "tz_hours", "label_mag"):
-        if not math.isfinite(getattr(args, name)):
+        value = getattr(args, name)
+        if value is not None and not math.isfinite(value):
             parser.error("--%s must be a finite number" % name.replace("_", "-"))
     if not -90.0 <= args.lat <= 90.0:
         parser.error("--lat must be between -90 and 90 degrees (got %g)" % args.lat)
     if not -180.0 <= args.lon <= 360.0:
         parser.error("--lon must be between -180 and 360 degrees (got %g)" % args.lon)
-    if not -14.0 <= args.tz_hours <= 14.0:
+    if args.tz_hours is not None and not -14.0 <= args.tz_hours <= 14.0:
         parser.error("--tz-hours must be between -14 and +14 (got %g)" % args.tz_hours)
     if not 320 <= args.size <= 8000:
         parser.error("--size must be between 320 and 8000 pixels (got %d)" % args.size)
@@ -79,7 +114,10 @@ def _cmd_chart(args):
             raise SystemExit(
                 "could not parse --when %r; use e.g. \"2026-12-18 21:00\"" % args.when
             )
-        utc = local - timedelta(hours=args.tz_hours)
+        try:
+            utc = local_to_utc(local, args.tz_hours, args.tz)
+        except ValueError as exc:
+            raise SystemExit("--tz: %s" % exc)
     else:
         utc = datetime.utcnow().replace(microsecond=0)
 
