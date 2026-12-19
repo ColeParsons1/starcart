@@ -51,14 +51,21 @@ How it is scored, with the measured values as of 2026-12-18:
   computes to **45.89 deg vs 45.9 published (0.01 deg error)**.
   Mercury stays under 28 deg and Venus under 47 deg of solar
   elongation at all sampled dates in 2026-2027.
-- **Scale and speed**: 185 catalog stars plus Mercury..Saturn
-  ephemerides, any time and place; a full chart page renders in
-  **~3 ms** (SVG alone 2.6 ms, best of 5).
+- **Catalog positions**: all 185 entries agree with the Hipparcos
+  J2000 coordinates quoted in each star's Wikipedia infobox to within
+  **0.25 arcmin** (checked 2026-12-18; eight bad entries, up to 7 deg
+  off, were corrected).
+- **Moon** against eclipses: longitude within **0.3 deg** of new Moon
+  at the 2024-04-08 and 2026-08-12 solar eclipses and of full Moon at
+  three total lunar eclipses (2025-03-14, 2025-09-07, 2026-03-03).
+- **Scale and speed**: 185 catalog stars, the Moon and Mercury..Saturn,
+  any time and place; a full chart page (apparent places, labels,
+  guide lines) renders in **~9 ms** (best of 5).
 
 The scoreboard is fully runnable:
 
 ```sh
-python3 -m unittest discover -s tests -v   # 46 tests, ~0.1 s — see "Tests"
+python3 -m unittest discover -s tests -v   # 105 tests, ~0.7 s — see "Tests"
 python3 -m starcart chart --lat 35.2 --lon -80.8 --when "2026-12-18 21:00" --out sky.html
 ```
 
@@ -266,7 +273,7 @@ python3 -m unittest discover -s tests -v
 
 ```text
 ----------------------------------------------------------------------
-Ran 46 tests in 0.082s
+Ran 105 tests in 0.664s
 
 OK
 ```
@@ -279,7 +286,13 @@ transit geometry, Meeus ex. 21.b precession, Sirius at RA 6h45m / Dec
 equator, the projection inverse round trip to 1e-6 and its conformality,
 solstice / equinox Sun positions, planet oppositions and elongation limits,
 SVG well-formedness, star markers inside the horizon, compass orientation,
-determinism, and the CLI's EST to UTC conversion.
+determinism, and the CLI's EST to UTC conversion. Later additions cover
+nutation, aberration and apparent places (Meeus 12.a, 22.a, 23.a),
+refraction against Bennett's formula, the Moon at five eclipses, twilight
+phases, rise/transit/set times (day length, midnight sun, polar night),
+non-overlapping labels, the guide lines, southern / equatorial / polar
+observers, time zones, JSON and SVG export, the time-lapse page and CLI
+input validation.
 
 ## Accuracy notes
 
